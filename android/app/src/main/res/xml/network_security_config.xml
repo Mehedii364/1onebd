@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<network-security-config>
+    <!-- Strictly disallow unencrypted cleartext HTTP traffic -->
+    <base-config cleartextTrafficPermitted="false">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+    
+    <!-- Allowed secure origins -->
+    <domain-config cleartextTrafficPermitted="false">
+        <domain includeSubdomains="true">epassport.gov.bd</domain>
+        <domain includeSubdomains="true">services.nidw.gov.bd</domain>
+        <domain includeSubdomains="true">land.gov.bd</domain>
+        <domain includeSubdomains="true">bdris.gov.bd</domain>
+        <domain includeSubdomains="true">open-meteo.com</domain>
+        <domain includeSubdomains="true">openstreetmap.org</domain>
+    </domain-config>
+</network-security-config>

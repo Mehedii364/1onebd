@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bdGreen" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#006A4E"/>
+      <stop offset="100%" stop-color="#004D38"/>
+    </linearGradient>
+    <radialGradient id="bdRed" cx="45%" cy="45%" r="55%">
+      <stop offset="0%" stop-color="#FF4156"/>
+      <stop offset="100%" stop-color="#DE1D35"/>
+    </radialGradient>
+    <filter id="shadow" x="-10%" y="-10%" width="120%" height="120%">
+      <feDropShadow dx="0" dy="6" stdDeviation="10" flood-opacity="0.3"/>
+    </filter>
+  </defs>
+  
+  <!-- Outer Rounded Shield / App Background -->
+  <rect width="512" height="512" rx="112" fill="url(#bdGreen)"/>
+  
+  <!-- Subtle national contour ring -->
+  <circle cx="240" cy="256" r="150" fill="url(#bdRed)" filter="url(#shadow)"/>
+  
+  <!-- Stylized "1" and "BD" star crest -->
+  <g fill="#FFFFFF" transform="translate(185, 146)">
+    <!-- Stylized Modern numeral 1 with curved head -->
+    <path d="M 40 45 L 68 20 L 72 20 L 72 180 L 40 180 Z" fill="#FFFFFF"/>
+    <!-- Star accent -->
+    <path d="M 105 40 L 111 58 L 130 58 L 115 69 L 120 87 L 105 76 L 90 87 L 95 69 L 80 58 L 99 58 Z" fill="#FFE272"/>
+  </g>
+
+  <!-- Typography: ONEBD -->
+  <text x="256" y="415" font-family="'Inter', -apple-system, sans-serif" font-size="52" font-weight="800" fill="#FFFFFF" text-anchor="middle" letter-spacing="4">ONEBD</text>
+  <text x="256" y="450" font-family="'Hind Siliguri', sans-serif" font-size="22" font-weight="600" fill="#A3E635" text-anchor="middle" letter-spacing="1">এক বাংলাদেশ · এক ঠিকানা</text>
+</svg>
