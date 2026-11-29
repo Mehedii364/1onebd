@@ -1,15 +1,15 @@
 import crypto from 'crypto';
-import { Request, Response, NextFunction } from 'express';
+import type { Request, Response, NextFunction } from 'express';
 import {
   readJsonFile,
   writeJsonFile,
-  StoredUser,
-  UserSession,
-  UserRole,
+  type StoredUser,
+  type UserSession,
+  type UserRole,
   verifyPassword,
   hashPassword,
-} from './db.js';
-import { recordSecurityEvent, recordAuditLog } from './security.js';
+} from './db.ts';
+import { recordSecurityEvent, recordAuditLog } from './security.ts';
 
 // Extend Express Request
 declare global {

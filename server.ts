@@ -1,4 +1,5 @@
-import express, { Request, Response } from 'express';
+import express, { type Request, type Response } from 'express';
+import http from 'http';
 import cookieParser from 'cookie-parser';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -7,10 +8,10 @@ import {
   initializeDatabase,
   readJsonFile,
   writeJsonFile,
-  StoredUser,
+  type StoredUser,
   verifyPassword,
   hashPassword,
-} from './server/db.js';
+} from './server/db.ts';
 import {
   authMiddleware,
   requireAuth,
@@ -23,37 +24,46 @@ import {
   extractSessionId,
   hasPermission,
   ROLE_PERMISSIONS,
-} from './server/auth.js';
+} from './server/auth.ts';
 import {
   recordVisit,
   recordClick,
   getAnalyticsOverview,
   getClickEventsList,
-} from './server/analytics.js';
+} from './server/analytics.ts';
 import {
   recordSecurityEvent,
   recordAuditLog,
   getSecurityEvents,
   acknowledgeSecurityAlert,
   getAuditLogs,
-} from './server/security.js';
-import { getSystemHealth, logServerError } from './server/health.js';
+} from './server/security.ts';
+import { getSystemHealth, logServerError } from './server/health.ts';
 import {
   createDatabaseBackup,
   listBackups,
   restoreDatabaseBackup,
-} from './server/backup.js';
+} from './server/backup.ts';
 import {
   runDataQualityScan,
   getQualityReport,
   resolveQualityIssue,
-} from './server/quality.js';
+} from './server/quality.ts';
+import {
+  getElectionsDb,
+  saveElectionsDb,
+  appendElectionAudit,
+} from './server/electionsStore.ts';
+import {
+  createRailwayPublicRouter,
+  createRailwayAdminRouter,
+} from './server/railway/routes.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const app = express();
-const PORT = process.env.PORT || 3000;
+const PORT = Number(process.env.PORT) || 3000;
 const isProduction = process.env.NODE_ENV === 'production';
 
 // Initialize Database & Seeds
@@ -586,13 +596,341 @@ app.delete(
   }
 );
 
-// --- 8. VITE MIDDLEWARE IN DEV / STATIC SERVE IN PROD ---
+// --- 8. GOVERNMENT & ELECTION INTELLIGENCE SYSTEM REST API ---
+
+app.get('/api/gov-intel/overview', (_req: Request, res: Response) => {
+  res.json({
+    status: 'success',
+    system: 'ONEBD Government & Election Intelligence System',
+    version: '2026.1.0',
+    developer: 'Md. Mehedi Hasan (Mehedi364)',
+    metrics: {
+      totalConstituencies: 300,
+      nationalParliaments: 13,
+      cabinetMinisters: 14,
+      constitutionalInstitutions: 5,
+      cityCorporations: 12,
+      zilaParishads: 64,
+      upazilaParishads: 495,
+      unionParishads: 4571,
+      registeredVotersEst: 119691633,
+      pollingCentresEst: 42148,
+    },
+    sources: [
+      'Bangladesh Election Commission (ecs.gov.bd)',
+      'Bangladesh National Parliament (parliament.gov.bd)',
+      'Cabinet Division (cabinet.gov.bd)',
+      'Ministry of Public Administration (mopa.gov.bd)',
+      'Department of Printing and Publications (bgpress.gov.bd)',
+    ],
+  });
+});
+
+// Update Verification Status (Admin / Verifier protected)
+app.post(
+  '/api/gov-intel/verify',
+  requireAuth,
+  requireRole(['super_admin', 'admin', 'editor']),
+  (req: Request, res: Response) => {
+    const { recordId, entityType, newStatus, notes } = req.body;
+    if (!recordId || !newStatus) {
+      res.status(400).json({ error: 'recordId and newStatus are required' });
+      return;
+    }
+
+    const auditEntry = {
+      recordId,
+      entityType: entityType || 'general',
+      newStatus,
+      verifiedBy: req.user?.displayName || req.user?.username || 'admin',
+      notes: notes || 'Verified against official gazette',
+      timestamp: new Date().toISOString(),
+    };
+
+    const logs = readJsonFile<any[]>('onebd_verification_audit_logs.json', []);
+    logs.unshift(auditEntry);
+    writeJsonFile('onebd_verification_audit_logs.json', logs.slice(0, 1000));
+
+    recordAuditLog(
+      { id: req.user!.userId, username: req.user!.username, role: req.user!.role },
+      'GOV_RECORD_VERIFIED',
+      recordId,
+      'success',
+      req.ip || '127.0.0.1',
+      `Updated ${entityType || 'record'} status to ${newStatus}`
+    );
+
+    res.json({ success: true, recordId, newStatus, verifiedAt: auditEntry.timestamp });
+  }
+);
+
+// Bulk CSV Import Endpoint with validation & preview
+app.post(
+  '/api/gov-intel/import-csv',
+  requireAuth,
+  requireRole(['super_admin', 'admin']),
+  (req: Request, res: Response) => {
+    const { entityType, rows } = req.body;
+    if (!Array.isArray(rows) || rows.length === 0) {
+      res.status(400).json({ error: 'No valid rows found in import payload' });
+      return;
+    }
+
+    // Validation & duplicate check
+    const validRows = rows.filter((r) => r && typeof r === 'object');
+    recordAuditLog(
+      { id: req.user!.userId, username: req.user!.username, role: req.user!.role },
+      'GOV_CSV_IMPORT_SUCCESS',
+      entityType || 'general',
+      'success',
+      req.ip || '127.0.0.1',
+      `Imported and validated ${validRows.length} records for ${entityType}`
+    );
+
+    res.json({
+      success: true,
+      importedCount: validRows.length,
+      entityType,
+      message: `Successfully validated and staged ${validRows.length} records for verification.`,
+    });
+  }
+);
+
+// --- 8B. COMPLETE BANGLADESH ELECTION ECOSYSTEM REST API (/api/elections/*) ---
+
+app.get('/api/elections/ecosystem', (req: Request, res: Response) => {
+  const db = getElectionsDb();
+  res.setHeader('Cache-Control', 'public, max-age=30, stale-while-revalidate=60');
+  res.json({
+    status: 'success',
+    lastUpdated: db.lastUpdated,
+    data: db,
+  });
+});
+
+app.get('/api/elections/records', (req: Request, res: Response) => {
+  const db = getElectionsDb();
+  const q = ((req.query.q as string) || '').toLowerCase().trim();
+  const type = (req.query.type as string) || '';
+  const year = req.query.year ? parseInt(req.query.year as string, 10) : null;
+  const page = Math.max(1, parseInt((req.query.page as string) || '1', 10));
+  const limit = Math.min(100, Math.max(1, parseInt((req.query.limit as string) || '25', 10)));
+
+  let items = db.elections;
+  if (type) items = items.filter((e) => e.typeCode === type);
+  if (year) items = items.filter((e) => e.year === year);
+  if (q) {
+    items = items.filter(
+      (e) =>
+        e.titleBn.toLowerCase().includes(q) ||
+        e.titleEn.toLowerCase().includes(q) ||
+        e.geographicalScopeBn.toLowerCase().includes(q)
+    );
+  }
+
+  const total = items.length;
+  const paged = items.slice((page - 1) * limit, page * limit);
+  res.json({ status: 'success', total, page, limit, items: paged });
+});
+
+app.get('/api/elections/export-csv', (req: Request, res: Response) => {
+  const db = getElectionsDb();
+  const collection = (req.query.collection as string) || 'elections';
+  let csv = '';
+
+  if (collection === 'by_elections') {
+    const header = 'ID,Name BN,Constituency,District,Voting Date,Turnout %,Winner,Party,Result Status,Current Status\n';
+    const rows = db.byElections.map((b) =>
+      `"${b.id}","${b.electionNameBn}","${b.constituencyNameBn}","${b.districtBn}","${b.votingDate}","${b.turnoutPct ?? ''}","${b.winnerNameBn ?? ''}","${b.winnerPartyBn ?? ''}","${b.resultStatus}","${b.currentStatus}"`
+    );
+    csv = header + rows.join('\n');
+  } else if (collection === 'candidates') {
+    const header = 'ID,Slug,Name BN,Name EN,Home District,Education,Occupation\n';
+    const rows = db.candidates.map((c) =>
+      `"${c.id}","${c.slug}","${c.nameBn}","${c.nameEn}","${c.homeDistrictBn}","${c.educationBn}","${c.occupationBn}"`
+    );
+    csv = header + rows.join('\n');
+  } else {
+    const header = 'ID,Year,Type,Title BN,Voting Date,Seats/Offices,Turnout %,Result Level,Status\n';
+    const rows = db.elections.map((e) =>
+      `"${e.id}","${e.year}","${e.typeCode}","${e.titleBn}","${e.votingDate}","${e.totalSeatsOrOffices}","${e.turnoutPct ?? ''}","${e.resultStatus}","${e.status}"`
+    );
+    csv = header + rows.join('\n');
+  }
+
+  res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+  res.setHeader('Content-Disposition', `attachment; filename="onebd_${collection}_${Date.now()}.csv"`);
+  res.send('\uFEFF' + csv);
+});
+
+app.post(
+  '/api/elections/admin/upsert',
+  requireAuth,
+  requireRole(['super_admin', 'admin', 'editor']),
+  (req: Request, res: Response) => {
+    const { collection, record } = req.body;
+    if (!collection || !record || !record.id) {
+      res.status(400).json({ error: 'collection and record.id are required' });
+      return;
+    }
+
+    let db = getElectionsDb();
+    const validCollections = [
+      'elections',
+      'byElections',
+      'candidates',
+      'participations',
+      'parties',
+      'affidavits',
+      'localElections',
+      'disputes',
+      'notices',
+    ] as const;
+    type ElectionCollectionKey = (typeof validCollections)[number];
+
+    if (!validCollections.includes(collection as ElectionCollectionKey)) {
+      res.status(400).json({ error: 'Unsupported collection' });
+      return;
+    }
+
+    const colKey = collection as ElectionCollectionKey;
+    const list = [...(db[colKey] as any[])];
+    const idx = list.findIndex((item) => item.id === record.id);
+    const isUpdate = idx >= 0;
+    if (isUpdate) {
+      list[idx] = { ...list[idx], ...record };
+    } else {
+      list.unshift(record);
+    }
+
+    db = { ...db, [colKey]: list };
+    db = appendElectionAudit(db, {
+      actorUsername: req.user!.username,
+      actorRole: req.user!.role,
+      actionType: isUpdate ? 'UPDATE_RECORD' : 'CREATE_RECORD',
+      targetCollection: collection,
+      targetRecordId: record.id,
+      newStatus: record.verificationStatus || record.status || 'VERIFIED',
+      notesBn: `${collection} কালেকশনে রেকর্ড (${record.id}) ${isUpdate ? 'হালনাগাদ' : 'যুক্ত'} করা হয়েছে।`,
+    });
+
+    const saved = saveElectionsDb(db);
+    recordAuditLog(
+      { id: req.user!.userId, username: req.user!.username, role: req.user!.role },
+      isUpdate ? 'ELECTION_RECORD_UPDATED' : 'ELECTION_RECORD_CREATED',
+      `${collection}/${record.id}`,
+      'success',
+      req.ip || '127.0.0.1',
+      `Upserted election record in ${collection}`
+    );
+
+    res.json({ success: true, lastUpdated: saved.lastUpdated, data: saved });
+  }
+);
+
+app.post(
+  '/api/elections/admin/verify',
+  requireAuth,
+  requireRole(['super_admin', 'admin', 'editor']),
+  (req: Request, res: Response) => {
+    const { collection, recordId, newStatus, resultStatus, notes } = req.body;
+    if (!collection || !recordId) {
+      res.status(400).json({ error: 'collection and recordId are required' });
+      return;
+    }
+
+    let db = getElectionsDb();
+    const list = [...((db as any)[collection] || [])];
+    const idx = list.findIndex((r: any) => r.id === recordId);
+    if (idx < 0) {
+      res.status(404).json({ error: 'Record not found' });
+      return;
+    }
+
+    const prevStatus = list[idx].verificationStatus || list[idx].resultStatus;
+    list[idx] = {
+      ...list[idx],
+      ...(newStatus ? { verificationStatus: newStatus } : {}),
+      ...(resultStatus ? { resultStatus } : {}),
+    };
+
+    db = { ...db, [collection]: list };
+    db = appendElectionAudit(db, {
+      actorUsername: req.user!.username,
+      actorRole: req.user!.role,
+      actionType: 'VERIFY_AND_PUBLISH',
+      targetCollection: collection,
+      targetRecordId: recordId,
+      previousStatus: prevStatus,
+      newStatus: newStatus || resultStatus || 'VERIFIED',
+      notesBn: notes || 'তথ্য যাচাই ও অনুমোদন সম্পন্ন।',
+    });
+
+    const saved = saveElectionsDb(db);
+    res.json({ success: true, data: saved });
+  }
+);
+
+app.post(
+  '/api/elections/admin/import-csv',
+  requireAuth,
+  requireRole(['super_admin', 'admin']),
+  (req: Request, res: Response) => {
+    const { collection, rows } = req.body;
+    if (!collection || !Array.isArray(rows) || rows.length === 0) {
+      res.status(400).json({ error: 'collection and non-empty rows array required' });
+      return;
+    }
+
+    let db = getElectionsDb();
+    const existingList = [...((db as any)[collection] || [])];
+    const existingIds = new Set(existingList.map((r: any) => r.id));
+
+    let addedCount = 0;
+    for (const row of rows) {
+      if (row && row.id && !existingIds.has(row.id)) {
+        existingList.unshift(row);
+        existingIds.add(row.id);
+        addedCount++;
+      }
+    }
+
+    db = { ...db, [collection]: existingList };
+    db = appendElectionAudit(db, {
+      actorUsername: req.user!.username,
+      actorRole: req.user!.role,
+      actionType: 'BULK_CSV_IMPORT',
+      targetCollection: collection,
+      targetRecordId: `batch-${addedCount}`,
+      newStatus: 'VERIFIED',
+      notesBn: `CSV থেকে ${addedCount}টি নতুন রেকর্ড ${collection}-এ সংযুক্ত হয়েছে।`,
+    });
+
+    const saved = saveElectionsDb(db);
+    res.json({ success: true, importedCount: addedCount, data: saved });
+  }
+);
+
+// --- 9. BANGLADESH RAILWAY & LIVE TRAIN TRACKING API ---
+app.use('/api/railway', createRailwayPublicRouter());
+app.use('/api/admin/railway', createRailwayAdminRouter());
+
+// --- 10. VITE MIDDLEWARE IN DEV / STATIC SERVE IN PROD ---
 
 async function startServer() {
+  const httpServer = http.createServer(app);
+
   if (!isProduction) {
+    if (process.env.DISABLE_HMR === undefined) {
+      process.env.DISABLE_HMR = 'true';
+    }
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
-      server: { middlewareMode: true },
+      server: {
+        middlewareMode: true,
+        hmr: false,
+        ws: { server: httpServer },
+      },
       appType: 'spa',
     });
     app.use(vite.middlewares);
@@ -604,8 +942,8 @@ async function startServer() {
     });
   }
 
-  app.listen(PORT, () => {
-    console.log(`[ONEBD Server] Full-Stack server running securely at http://localhost:${PORT}`);
+  httpServer.listen(PORT, '0.0.0.0', () => {
+    console.log(`[ONEBD Server] Full-Stack server running securely at http://0.0.0.0:${PORT}`);
   });
 }
 

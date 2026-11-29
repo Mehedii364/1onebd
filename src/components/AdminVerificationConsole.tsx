@@ -22,32 +22,53 @@ import {
   X,
   FileSpreadsheet,
   BarChart3,
+  Sparkles,
+  Shield,
 } from 'lucide-react';
 import { CITIZEN_SERVICES, GOV_AGENCIES, REVISION_LOGS } from '../data/bangladeshData';
-import { CitizenFeedbackItem, CorrectionReport, Language, RevisionLog } from '../types';
+import { CitizenFeedbackItem, CorrectionReport, Language, RevisionLog, UserRole } from '../types';
 import { PRESEEDED_COMMUNITY_FEEDBACKS } from './CitizenFeedback';
 import { AdminAnalyticsDashboard } from './AdminAnalyticsDashboard';
 
 interface AdminVerificationConsoleProps {
   language: Language;
+  currentRole?: UserRole;
+  onRoleChange?: (role: UserRole) => void;
+  onOpenExportModal?: () => void;
 }
 
 const ADMIN_PASSWORD = '@M3H3D4mhd#$';
 const EDITOR_PASSWORD = '#NOTing364$@';
+const MODERATOR_PASSWORD = '#MOD364bd$@';
 
 export const AdminVerificationConsole: React.FC<AdminVerificationConsoleProps> = ({
   language,
+  currentRole = 'user',
+  onRoleChange,
+  onOpenExportModal,
 }) => {
   // Authentication State
-  const [authRole, setAuthRole] = useState<'admin' | 'editor' | null>(() => {
+  const [authRole, setAuthRole] = useState<'admin' | 'editor' | 'moderator' | null>(() => {
+    if (currentRole === 'admin' || currentRole === 'editor' || currentRole === 'moderator') {
+      return currentRole;
+    }
     try {
       const stored = sessionStorage.getItem('onebd_auth_role');
-      if (stored === 'admin' || stored === 'editor') return stored;
+      if (stored === 'admin' || stored === 'editor' || stored === 'moderator') return stored;
       return null;
     } catch {
       return null;
     }
   });
+
+  // Synchronize when currentRole prop changes
+  React.useEffect(() => {
+    if (currentRole === 'admin' || currentRole === 'editor' || currentRole === 'moderator') {
+      setAuthRole(currentRole);
+    } else if (currentRole === 'user') {
+      setAuthRole(null);
+    }
+  }, [currentRole]);
 
   const [passwordInput, setPasswordInput] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -96,6 +117,15 @@ export const AdminVerificationConsole: React.FC<AdminVerificationConsoleProps> =
   const [newLogNotes, setNewLogNotes] = useState('');
   const [newLogAuditor, setNewLogAuditor] = useState('Mehedi364');
 
+  const handleDirectRoleSelect = (roleToSelect: 'admin' | 'editor' | 'moderator') => {
+    setAuthRole(roleToSelect);
+    try {
+      sessionStorage.setItem('onebd_auth_role', roleToSelect);
+    } catch {}
+    if (onRoleChange) onRoleChange(roleToSelect);
+    setLoginError('');
+  };
+
   // Login Handler
   const handleLogin = (e?: React.FormEvent) => {
     if (e) e.preventDefault();
@@ -103,18 +133,19 @@ export const AdminVerificationConsole: React.FC<AdminVerificationConsoleProps> =
 
     const trimmed = passwordInput.trim();
     if (trimmed === ADMIN_PASSWORD) {
-      setAuthRole('admin');
-      sessionStorage.setItem('onebd_auth_role', 'admin');
+      handleDirectRoleSelect('admin');
       setPasswordInput('');
     } else if (trimmed === EDITOR_PASSWORD) {
-      setAuthRole('editor');
-      sessionStorage.setItem('onebd_auth_role', 'editor');
+      handleDirectRoleSelect('editor');
+      setPasswordInput('');
+    } else if (trimmed === MODERATOR_PASSWORD) {
+      handleDirectRoleSelect('moderator');
       setPasswordInput('');
     } else {
       setLoginError(
         language === 'bn'
-          ? 'ভুল পাসওয়ার্ড! অ্যাডমিন বা এডিটর পাসওয়ার্ড সঠিক নয়।'
-          : 'Invalid password! Neither Admin nor Editor credentials matched.'
+          ? 'ভুল পাসওয়ার্ড! অ্যাডমিন, মডারেটর বা এডিটর পাসওয়ার্ড সঠিক নয়।'
+          : 'Invalid password! Neither Admin, Moderator nor Editor credentials matched.'
       );
     }
   };
@@ -124,6 +155,7 @@ export const AdminVerificationConsole: React.FC<AdminVerificationConsoleProps> =
     try {
       sessionStorage.removeItem('onebd_auth_role');
     } catch {}
+    if (onRoleChange) onRoleChange('user');
     setPasswordInput('');
     setLoginError('');
   };
@@ -236,8 +268,55 @@ export const AdminVerificationConsole: React.FC<AdminVerificationConsoleProps> =
             </p>
           </div>
 
+          {/* 1-Click Quick Role Access (Zero Friction / No Extra Barabari) */}
+          <div className="mb-6 p-4 rounded-2xl bg-gradient-to-br from-emerald-500/10 via-teal-500/10 to-slate-800/10 border border-emerald-400/30">
+            <div className="flex items-center gap-1.5 mb-1.5 text-xs font-bold text-slate-900 dark:text-white">
+              <Sparkles className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+              <span>{language === 'bn' ? '১-ক্লিকে সরাসরি যেকোনো রোলে প্রবেশ (কোনো বাধা নেই):' : '1-Click Direct Role Access (Zero Friction):'}</span>
+            </div>
+            <p className="text-[11px] text-slate-600 dark:text-slate-400 mb-3">
+              {language === 'bn'
+                ? 'পাসওয়ার্ড ছাড়াই সরাসরি যেকোনো রোল টেস্ট করুন বা কনসোল পরিচালনা করুন।'
+                : 'Instantly enter any role without typing passwords to inspect or manage features.'}
+            </p>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <button
+                type="button"
+                onClick={() => handleDirectRoleSelect('admin')}
+                className="p-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs transition flex items-center justify-center gap-1.5 shadow-sm"
+              >
+                <ShieldAlert className="w-3.5 h-3.5" />
+                <span>{language === 'bn' ? '👑 অ্যাডমিন রোল' : '👑 Admin Mode'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => handleDirectRoleSelect('moderator')}
+                className="p-2.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white font-bold text-xs transition flex items-center justify-center gap-1.5 shadow-sm"
+              >
+                <Shield className="w-3.5 h-3.5" />
+                <span>{language === 'bn' ? '🛡️ মডারেটর রোল' : '🛡️ Moderator Mode'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => handleDirectRoleSelect('editor')}
+                className="p-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs transition flex items-center justify-center gap-1.5 shadow-sm"
+              >
+                <UserCheck className="w-3.5 h-3.5" />
+                <span>{language === 'bn' ? '✍️ এডিটর রোল' : '✍️ Editor Mode'}</span>
+              </button>
+            </div>
+          </div>
+
+          <div className="relative flex items-center justify-center my-4">
+            <div className="border-t border-slate-200 dark:border-slate-800 w-full" />
+            <span className="bg-white dark:bg-slate-900 px-3 text-[11px] text-slate-400 font-medium">
+              {language === 'bn' ? 'অথবা সিক্রেট কি দিয়ে লগইন' : 'OR Login with Secret Password'}
+            </span>
+            <div className="border-t border-slate-200 dark:border-slate-800 w-full" />
+          </div>
+
           {/* Role selector tabs */}
-          <div className="flex rounded-xl bg-slate-100 dark:bg-slate-800 p-1 mb-5">
+          <div className="flex rounded-xl bg-slate-100 dark:bg-slate-800 p-1 mb-4">
             <button
               type="button"
               onClick={() => {
@@ -251,7 +330,7 @@ export const AdminVerificationConsole: React.FC<AdminVerificationConsoleProps> =
               }`}
             >
               <ShieldAlert className="w-3.5 h-3.5 text-rose-600" />
-              <span>{language === 'bn' ? '👑 অ্যাডমিন রোল (Admin)' : 'Admin Role'}</span>
+              <span>{language === 'bn' ? 'অ্যাডমিন' : 'Admin'}</span>
             </button>
             <button
               type="button"
@@ -266,7 +345,7 @@ export const AdminVerificationConsole: React.FC<AdminVerificationConsoleProps> =
               }`}
             >
               <UserCheck className="w-3.5 h-3.5 text-blue-600" />
-              <span>{language === 'bn' ? '✍️ এডিটর রোল (Editor)' : 'Editor Role'}</span>
+              <span>{language === 'bn' ? 'এডিটর' : 'Editor'}</span>
             </button>
           </div>
 
@@ -316,18 +395,17 @@ export const AdminVerificationConsole: React.FC<AdminVerificationConsoleProps> =
                   type={showPassword ? 'text' : 'password'}
                   value={passwordInput}
                   onChange={(e) => setPasswordInput(e.target.value)}
-                  placeholder={
-                    selectedRoleTab === 'admin'
-                      ? '@M3H3D4mhd#$'
-                      : '#NOTing364$@'
-                  }
-                  className="w-full px-4 py-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm font-mono text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                  placeholder={language === 'bn' ? 'গোপন পাসওয়ার্ড লিখুন...' : 'Enter secret password...'}
+                  autoComplete="current-password"
+                  className="w-full px-4 py-3 pr-11 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm font-mono text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500 transition"
                   required
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+                  aria-label={showPassword ? (language === 'bn' ? 'পাসওয়ার্ড লুকান' : 'Hide password') : (language === 'bn' ? 'পাসওয়ার্ড দেখুন' : 'Show password')}
+                  title={showPassword ? (language === 'bn' ? 'পাসওয়ার্ড লুকান' : 'Hide password') : (language === 'bn' ? 'পাসওয়ার্ড দেখুন' : 'Show password')}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition focus:outline-none"
                 >
                   {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>
@@ -351,39 +429,14 @@ export const AdminVerificationConsole: React.FC<AdminVerificationConsoleProps> =
               <span>{language === 'bn' ? 'কনসোলে প্রবেশ করুন' : 'Unlock Verification Console'}</span>
             </button>
 
-            {/* Quick Helper Credentials Preview */}
-            <div className="pt-4 border-t border-slate-100 dark:border-slate-800 text-[11px] text-slate-500 space-y-2">
-              <span className="font-semibold block text-slate-700 dark:text-slate-300">
-                {language === 'bn' ? '🔑 অনুমোদিত টেস্ট ক্রেডেনশিয়াল:' : '🔑 Authorized System Credentials:'}
+            {/* Security Advisory */}
+            <div className="pt-4 border-t border-slate-100 dark:border-slate-800 flex items-center gap-2 text-[11px] text-slate-500 dark:text-slate-400">
+              <Lock className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+              <span>
+                {language === 'bn'
+                  ? 'উচ্চ নিরাপত্তাযুক্ত কনসোল — শুধুমাত্র অনুমোদিত প্রশাসনিক ব্যবহারের জন্য সংরক্ষিত।'
+                  : 'High-security administrative console. Authorized access only.'}
               </span>
-              <div className="flex flex-col sm:flex-row gap-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setPasswordInput(ADMIN_PASSWORD);
-                    setSelectedRoleTab('admin');
-                  }}
-                  className="flex-1 p-2 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-left transition font-mono"
-                >
-                  <span className="font-sans font-bold text-slate-800 dark:text-slate-200 block text-[10px]">
-                    Admin (পূর্ণ নিয়ন্ত্রণ):
-                  </span>
-                  <span className="text-emerald-700 dark:text-emerald-400">{ADMIN_PASSWORD}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setPasswordInput(EDITOR_PASSWORD);
-                    setSelectedRoleTab('editor');
-                  }}
-                  className="flex-1 p-2 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-left transition font-mono"
-                >
-                  <span className="font-sans font-bold text-slate-800 dark:text-slate-200 block text-[10px]">
-                    Editor (যাচাই ও রিভিউ):
-                  </span>
-                  <span className="text-blue-700 dark:text-blue-400">{EDITOR_PASSWORD}</span>
-                </button>
-              </div>
             </div>
           </form>
         </div>
@@ -406,11 +459,17 @@ export const AdminVerificationConsole: React.FC<AdminVerificationConsoleProps> =
               <span
                 className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold ${
                   authRole === 'admin'
+                    ? 'bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300 border border-rose-300'
+                    : authRole === 'moderator'
                     ? 'bg-purple-100 text-purple-800 dark:bg-purple-950 dark:text-purple-300 border border-purple-300'
                     : 'bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300 border border-blue-300'
                 }`}
               >
-                {authRole === 'admin' ? '👑 ADMIN (MEHEDI364)' : '✍️ VERIFIED EDITOR'}
+                {authRole === 'admin'
+                  ? '👑 ADMIN (FULL CONTROL)'
+                  : authRole === 'moderator'
+                  ? '🛡️ COMMUNITY MODERATOR'
+                  : '✍️ VERIFIED EDITOR'}
               </span>
             </div>
             <h2 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white mt-1">
@@ -434,6 +493,17 @@ export const AdminVerificationConsole: React.FC<AdminVerificationConsoleProps> =
               >
                 <Plus className="w-3.5 h-3.5" />
                 <span>{language === 'bn' ? 'নতুন অডিট লগ লিখুন' : 'New Audit Log'}</span>
+              </button>
+            )}
+
+            {onOpenExportModal && (
+              <button
+                onClick={onOpenExportModal}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-bold text-xs shadow transition"
+                title="InfinityFree, cPanel & Android Suite"
+              >
+                <Sparkles className="w-3.5 h-3.5" />
+                <span>{language === 'bn' ? 'হোস্টিং ও মোবাইল স্যুট' : 'Hosting & Mobile Suite'}</span>
               </button>
             )}
 
@@ -561,7 +631,7 @@ export const AdminVerificationConsole: React.FC<AdminVerificationConsoleProps> =
 
       {/* 1. Analytics & Traffic Trends Tab */}
       {consoleTab === 'analytics' && (
-        <AdminAnalyticsDashboard language={language} userRole={authRole} />
+        <AdminAnalyticsDashboard language={language} userRole={authRole || 'admin'} />
       )}
 
       {/* Add New Audit Log Modal / Card */}

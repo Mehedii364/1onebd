@@ -211,11 +211,11 @@ class SuperPlatformService {
     report: Omit<CivicReportItem, 'id' | 'trackingToken' | 'reportedAt' | 'upvotes' | 'status'>
   ): CivicReportItem {
     const list = this.getCivicReports();
-    const randomSeq = Math.floor(1000 + Math.random() * 9000);
+    const seq = (list.length + 1).toString().padStart(4, '0');
     const newReport: CivicReportItem = {
       ...report,
       id: `civ-${Date.now()}`,
-      trackingToken: `BD-CR-2026-${randomSeq}`,
+      trackingToken: `BD-CR-2026-${seq}`,
       reportedAt: new Date().toISOString(),
       upvotes: 1,
       status: 'submitted',
@@ -543,7 +543,7 @@ class SuperPlatformService {
     item: Omit<LostAndFoundItem, 'id' | 'tokenNumber' | 'status' | 'reportedAt'>
   ): LostAndFoundItem {
     const list = this.getLostAndFoundItems();
-    const token = `LNF-2026-${Math.floor(10000 + Math.random() * 90000)}`;
+    const token = `LNF-2026-${(list.length + 1).toString().padStart(5, '0')}`;
     const newItem: LostAndFoundItem = {
       ...item,
       id: `lnf-${Date.now()}`,
@@ -763,7 +763,7 @@ class SuperPlatformService {
     ticket: Omit<SupportTicketRecord, 'id' | 'createdAt' | 'updatedAt' | 'status'>
   ): { success: boolean; ticketId: string } {
     const list = this.getSupportTickets();
-    const ticketId = `TKT-${Math.floor(100000 + Math.random() * 900000)}`;
+    const ticketId = `TKT-2026-${(list.length + 1).toString().padStart(6, '0')}`;
     const newRecord: SupportTicketRecord = {
       ...ticket,
       id: ticketId,

@@ -256,3 +256,49 @@ export interface AnalyticsDataOverview {
   };
 }
 
+export type UserRole = 'user' | 'editor' | 'moderator' | 'admin';
+
+export interface UserRoleInfo {
+  id: UserRole;
+  labelBn: string;
+  labelEn: string;
+  badgeBn: string;
+  badgeEn: string;
+  color: string;
+  descriptionBn: string;
+  descriptionEn: string;
+  permissionsBn: string[];
+  permissionsEn: string[];
+}
+
+export type NewspaperCategory =
+  | 'all'
+  | 'bangla_epaper'
+  | 'english_daily'
+  | 'international'
+  | 'business_finance'
+  | 'regional_divisional'
+  | 'state_news_agency';
+
+export interface NewspaperItem {
+  id: string;
+  nameBn: string;
+  nameEn: string;
+  category: NewspaperCategory;
+  categoryBn: string;
+  categoryEn: string;
+  epaperUrl: string;
+  portalUrl: string;
+  taglineBn: string;
+  taglineEn: string;
+  editorOrOwnerBn?: string;
+  isPopular?: boolean;
+  isFreeEpaper?: boolean;
+  languageType: 'bn' | 'en' | 'intl';
+  logoText: string;
+  accentColor: string;
+  descriptionBn: string;
+  descriptionEn: string;
+  country?: string;
+}
+

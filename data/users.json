@@ -1,0 +1,59 @@
+[
+  {
+    "id": "usr-superadmin-01",
+    "username": "superadmin",
+    "email": "superadmin@onebd.gov.bd",
+    "displayName": "Md. Mehedi Hasan (Super Admin)",
+    "role": "super_admin",
+    "salt": "51af21cd2fa746a3e8318aa7a9d00fa0",
+    "passwordHash": "2ef07432cff55c115649b0b83d2453c3604e07e624aa2f7f57489b13acdb0e0f750075255758e9128bbf5e665bd0d050b8ee2f1b41ddb4f7b1ea2c09d784c0a8",
+    "createdAt": "2026-10-31T20:09:24.720Z",
+    "isActive": true,
+    "lastLoginAt": "2026-11-15T19:05:40.033Z"
+  },
+  {
+    "id": "usr-admin-01",
+    "username": "admin",
+    "email": "admin@onebd.gov.bd",
+    "displayName": "ONEBD Operations Admin",
+    "role": "admin",
+    "salt": "51af21cd2fa746a3e8318aa7a9d00fa0",
+    "passwordHash": "2ef07432cff55c115649b0b83d2453c3604e07e624aa2f7f57489b13acdb0e0f750075255758e9128bbf5e665bd0d050b8ee2f1b41ddb4f7b1ea2c09d784c0a8",
+    "createdAt": "2026-10-31T20:09:24.721Z",
+    "isActive": true
+  },
+  {
+    "id": "usr-editor-01",
+    "username": "editor",
+    "email": "editor@onebd.gov.bd",
+    "displayName": "Verified Content Editor",
+    "role": "editor",
+    "salt": "ac2563a676af52d26d4df383b9771bb4",
+    "passwordHash": "d1339d516259290f14b82a006b08407d0a926c3f5dab03a8cf9a0ddbce4448b22c4ca7ed6fe19d61a807c988a75a524883ffaf2f202a0ca72ad283b680892a33",
+    "createdAt": "2026-10-31T20:09:24.721Z",
+    "isActive": true
+  },
+  {
+    "id": "usr-analyst-01",
+    "username": "analyst",
+    "email": "analyst@onebd.gov.bd",
+    "displayName": "Data & Traffic Analyst",
+    "role": "analyst",
+    "salt": "7df744514ba098a3384b2f77437cfea6",
+    "passwordHash": "08a91a294e355a7239fab2f8dd5cec2e01ac928b04b533d8756e534925cc709a95c09be367ffb45ec053b6a39fc6e1c09fe05271de2755480213f3c16edcb920",
+    "createdAt": "2026-10-31T20:09:24.721Z",
+    "isActive": true
+  },
+  {
+    "id": "usr-viewer-01",
+    "username": "viewer",
+    "email": "viewer@onebd.gov.bd",
+    "displayName": "Auditor Read-only Viewer",
+    "role": "viewer",
+    "salt": "d2977b0b099c335383fa4a4bdfb4cc49",
+    "passwordHash": "10f1df67165f75f0e69b79761d48c2eb56613e007faaec01904cca1df9b46d7d85ca9ae61f21bcf0d78ee5f886e01d3d8ac33154dda721ce95a50458fd0e99f4",
+    "createdAt": "2026-10-31T20:09:24.721Z",
+    "isActive": true,
+    "lastLoginAt": "2026-11-15T19:05:39.140Z"
+  }
+]

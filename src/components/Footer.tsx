@@ -12,7 +12,7 @@ import { Language } from '../types';
 
 interface FooterProps {
   language: Language;
-  onOpenExportModal: () => void;
+  onOpenExportModal?: () => void;
   onTabChange: (tab: string) => void;
 }
 
@@ -36,7 +36,7 @@ export const Footer: React.FC<FooterProps> = ({
     <footer className="mt-16 bg-slate-900 text-slate-300 border-t border-slate-800 text-xs">
       {/* National Emergency Hotline Strip */}
       <div className="bg-slate-950/80 border-b border-slate-800/80 py-4 px-4 sm:px-6 lg:px-8">
-        <div className="max-w-7xl mx-auto">
+        <div className="max-w-[1560px] mx-auto">
           <div className="flex items-center gap-2 mb-2 text-emerald-400 font-bold uppercase tracking-wider text-[11px]">
             <PhoneCall className="w-3.5 h-3.5" />
             <span>{language === 'bn' ? 'জরুরি জাতীয় টোল-ফ্রি হেল্পলাইনসমূহ' : 'National Emergency & Service Helplines'}</span>
@@ -62,7 +62,7 @@ export const Footer: React.FC<FooterProps> = ({
       </div>
 
       {/* Main Footer Links & Bio */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
+      <div className="max-w-[1560px] mx-auto px-4 sm:px-6 lg:px-8 py-10">
         <div className="grid grid-cols-1 md:grid-cols-4 gap-8">
           {/* Brand Col */}
           <div className="space-y-3 md:col-span-1">
@@ -111,7 +111,7 @@ export const Footer: React.FC<FooterProps> = ({
               </li>
               <li>
                 <button onClick={() => onTabChange('representatives')} className="hover:text-purple-400 transition font-medium text-purple-300">
-                  {language === 'bn' ? '🏛️ জনপ্রতিনিধি ডিরেক্টরি (সংসদ সদস্য ও মেয়র)' : '🏛️ Elected Representatives (MPs & Mayors)'}
+                  {language === 'bn' ? '🏛️ জনপ্রতিনিধি ডিরেক্টরি (২০২৬ এমপি, মন্ত্রী ও মেয়র)' : '🏛️ Representatives Directory (2026 MPs, Ministers & Mayors)'}
                 </button>
               </li>
               <li>
@@ -140,6 +140,11 @@ export const Footer: React.FC<FooterProps> = ({
                 </button>
               </li>
               <li>
+                <button onClick={() => onTabChange('bd-railway')} className="hover:text-emerald-400 transition font-medium text-emerald-300">
+                  {language === 'bn' ? 'বিডি ট্রেন ট্র্যাকার ও রেলওয়ে' : 'BD Train Tracker & Railway'}
+                </button>
+              </li>
+              <li>
                 <button onClick={() => onTabChange('tickets')} className="hover:text-emerald-400 transition font-medium text-emerald-300">
                   {language === 'bn' ? 'ভ্রমণ ও টিকিট হাব (ট্রেন, বাস, বিমান)' : 'Travel & Ticket Portal (Train, Bus, Air)'}
                 </button>
@@ -147,6 +152,11 @@ export const Footer: React.FC<FooterProps> = ({
               <li>
                 <button onClick={() => onTabChange('dailyhub')} className="hover:text-emerald-400 transition font-medium text-emerald-300">
                   {language === 'bn' ? 'দৈনন্দিন নাগরিক হাব (৫৫টি টুলস ও সিস্টেম)' : 'Daily Citizen Hub (55 Tools & Systems)'}
+                </button>
+              </li>
+              <li>
+                <button onClick={() => onTabChange('newspapers')} className="hover:text-amber-400 transition font-medium text-amber-300">
+                  {language === 'bn' ? '🗞️ ফ্রি ই-পেপার ও সংবাদপত্র (২১+ পত্রিকা)' : '🗞️ Free e-Papers & Newspapers (21+ Papers)'}
                 </button>
               </li>
               <li>
@@ -168,6 +178,16 @@ export const Footer: React.FC<FooterProps> = ({
               {language === 'bn' ? 'প্রশাসন ও ওপেন ডাটা' : 'Geography & Open Data'}
             </h4>
             <ul className="space-y-2 text-slate-400">
+              <li>
+                <button onClick={() => onTabChange('elections')} className="hover:text-emerald-300 font-extrabold text-emerald-400 transition flex items-center gap-1">
+                  <span>{language === 'bn' ? '🗳️ বাংলাদেশ নির্বাচন ইকোসিস্টেম (১৯৭৩–২০২৬)' : '🗳️ Bangladesh Election Ecosystem (1973–2026)'}</span>
+                </button>
+              </li>
+              <li>
+                <button onClick={() => onTabChange('gov-election')} className="hover:text-emerald-300 font-semibold text-slate-300 transition flex items-center gap-1">
+                  <span>{language === 'bn' ? '🏛️ সরকার ও নির্বাচন ইন্টেলিজেন্স (৩০০ আসন)' : '🏛️ Gov & Election Intelligence (300 Seats)'}</span>
+                </button>
+              </li>
               <li>
                 <button onClick={() => onTabChange('administration')} className="hover:text-emerald-400 transition">
                   {language === 'bn' ? '৮ প্রশাসনিক বিভাগ ও ডিজিটাল ম্যাপ' : '8 Divisions & Interactive Map'}
@@ -196,22 +216,22 @@ export const Footer: React.FC<FooterProps> = ({
             </ul>
           </div>
 
-          {/* Architecture & Deployments */}
+          {/* Citizen Support & Helpdesk */}
           <div>
             <h4 className="font-bold text-white text-sm mb-3">
-              {language === 'bn' ? 'হোস্টিং ও মোবাইল আর্কিটেকচার' : 'Hosting & Mobile Suite'}
+              {language === 'bn' ? 'নাগরিক সহায়তা ও প্রতিক্রিয়া' : 'Citizen Help & Feedback'}
             </h4>
-            <p className="text-slate-400 text-xs mb-3">
+            <p className="text-slate-400 text-xs mb-3 leading-relaxed">
               {language === 'bn'
-                ? 'ইনফিনিটিফ্রি এবং অ্যান্ড্রয়েড স্টুডিও প্রজেক্ট সোর্স কোড সরাসরি এক্সপোর্টযোগ্য।'
-                : 'Production packages generated for InfinityFree / cPanel PHP shared hosting and native Android Studio.'}
+                ? 'অনুপস্থিত কোনো সেবা বা তথ্যের অসঙ্গতি থাকলে সরাসরি আমাদের অবহিত করুন। যাচাইকৃত তথ্যের ভিত্তিতে প্ল্যাটফর্ম হালনাগাদ করা হয়।'
+                : 'Report missing government information or suggest corrections. All updates are verified against official gazettes.'}
             </p>
             <button
-              onClick={onOpenExportModal}
-              className="w-full flex items-center justify-center gap-2 py-2 px-3 bg-emerald-800 hover:bg-emerald-700 text-white rounded-xl font-semibold transition"
+              onClick={() => onTabChange('feedback')}
+              className="w-full min-h-[42px] flex items-center justify-center gap-2 py-2.5 px-3 bg-[#006A4E] hover:bg-[#00543E] text-white rounded-xl font-semibold transition text-xs shadow-sm"
             >
-              <FileCode className="w-4 h-4" />
-              <span>{language === 'bn' ? 'ডিপ্লয়মেন্ট প্যাকেজ দেখুন' : 'Deployment Suite'}</span>
+              <Heart className="w-3.5 h-3.5 text-rose-300" />
+              <span>{language === 'bn' ? 'মতামত বা তথ্য রিপোর্ট দিন' : 'Submit Feedback / Report'}</span>
             </button>
           </div>
         </div>

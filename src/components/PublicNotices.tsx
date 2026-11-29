@@ -13,9 +13,17 @@ import { Language, PublicNotice } from '../types';
 
 interface PublicNoticesProps {
   language: Language;
+  selectedLocationLabel?: string;
+  localAlertsCount?: number;
+  onOpenNotificationCenter?: () => void;
 }
 
-export const PublicNotices: React.FC<PublicNoticesProps> = ({ language }) => {
+export const PublicNotices: React.FC<PublicNoticesProps> = ({
+  language,
+  selectedLocationLabel,
+  localAlertsCount = 0,
+  onOpenNotificationCenter,
+}) => {
   const [selectedCat, setSelectedCat] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
 
@@ -41,6 +49,33 @@ export const PublicNotices: React.FC<PublicNoticesProps> = ({ language }) => {
 
   return (
     <div className="space-y-6">
+      {/* Location-Aware Notification Alert Prompt */}
+      {onOpenNotificationCenter && (
+        <div className="bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200/80 dark:border-emerald-800/70 rounded-2xl px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-start gap-3">
+            <BellRing className="w-5 h-5 text-[#006A4E] dark:text-emerald-400 shrink-0 mt-0.5" />
+            <div>
+              <div className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white">
+                {language === 'bn'
+                  ? `আপনার এলাকার (${selectedLocationLabel || 'বাংলাদেশ'}) প্রাসঙ্গিক বিজ্ঞপ্তি`
+                  : `Government Alerts for ${selectedLocationLabel || 'Your Location'}`}
+              </div>
+              <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">
+                {language === 'bn'
+                  ? `বর্তমানে আপনার জেলা ও বিভাগের জন্য ${localAlertsCount}টি প্রাসঙ্গিক প্রজ্ঞাপন ও আঞ্চলিক আপডেট সক্রিয় রয়েছে।`
+                  : `${localAlertsCount} regional & district-level government alerts are currently active for your area.`}
+              </p>
+            </div>
+          </div>
+          <button
+            onClick={onOpenNotificationCenter}
+            className="px-4 py-2 rounded-xl bg-[#006A4E] hover:bg-[#00523C] text-white text-xs font-semibold transition-colors whitespace-nowrap shrink-0"
+          >
+            {language === 'bn' ? 'বিজ্ঞপ্তি কেন্দ্র খুলুন' : 'Open Notification Center'}
+          </button>
+        </div>
+      )}
+
       {/* Title Banner */}
       <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 shadow-sm">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">

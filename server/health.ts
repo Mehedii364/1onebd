@@ -1,5 +1,5 @@
 import os from 'os';
-import { readJsonFile, writeJsonFile } from './db.js';
+import { readJsonFile, writeJsonFile } from './db.ts';
 
 export interface SystemHealthMetrics {
   status: 'healthy' | 'degraded' | 'unhealthy';

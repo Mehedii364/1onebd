@@ -1,6 +1,7 @@
-import React, { useId, useMemo, useState } from 'react';
+import React, { useEffect, useId, useMemo, useState } from 'react';
 import {
   ArrowRight,
+  Bell,
   Bookmark,
   Briefcase,
   Building,
@@ -29,15 +30,25 @@ import {
   Send,
   Heart,
   MessageSquare,
+  ShoppingBag,
+  Train,
+  Flame,
+  Zap,
+  Newspaper,
+  Landmark,
+  Vote,
 } from 'lucide-react';
 import {
   BBS_STATISTICS,
   CITIZEN_SERVICES,
+  DISTRICTS,
   DIVISIONS,
   PUBLIC_NOTICES,
 } from '../data/bangladeshData';
 import { locationService } from '../services/administrativeLocationService';
 import { POLICE_STATION_CONTACTS, PoliceStationContact } from '../data/policeDirectoryData';
+import { PUBLIC_ICU_DIRECTORY } from '../data/newUtilityData';
+import { DistrictCitizenSupportWidget } from './DistrictCitizenSupportWidget';
 import { CitizenService, Language } from '../types';
 import { WeatherWidget } from './WeatherWidget';
 import { trackClick } from '../services/analyticsService';
@@ -50,6 +61,8 @@ interface HomeOverviewProps {
   onSelectDivision: (divId: string) => void;
   onSelectPolice?: (query?: string) => void;
   onSelectCivic?: (locationContext?: { districtBn?: string; upazilaBn?: string; landmarkBn?: string }) => void;
+  onOpenNotifications?: () => void;
+  localAlertsCount?: number;
 }
 
 export const HomeOverview: React.FC<HomeOverviewProps> = ({
@@ -60,6 +73,8 @@ export const HomeOverview: React.FC<HomeOverviewProps> = ({
   onSelectDivision,
   onSelectPolice,
   onSelectCivic,
+  onOpenNotifications,
+  localAlertsCount,
 }) => {
   const topServices = CITIZEN_SERVICES.filter((s) => s.isPopular).slice(0, 6);
   const topNotices = PUBLIC_NOTICES.slice(0, 3);
@@ -68,9 +83,31 @@ export const HomeOverview: React.FC<HomeOverviewProps> = ({
   // Cascading Location Selector State for Home Overview
   const [homeDivId, setHomeDivId] = useState<string>('div-30'); // Default: Dhaka
   const [homeDistId, setHomeDistId] = useState<string>('dist-3033'); // Default: Gazipur
-  const [homeSubId, setHomeSubId] = useState<string>('upz-3033-02'); // Default: Kaliakair
+  const [homeSubId, setHomeSubId] = useState<string>('upz-3033-01'); // Default: Gazipur Sadar (Joydebpur)
   const [homeLeafId, setHomeLeafId] = useState<string>('');
   const [homeCopiedPhone, setHomeCopiedPhone] = useState<string | null>(null);
+
+  // Sync home selected district/upazila with global Notification Center location
+  useEffect(() => {
+    const distObj = locationService.getById(homeDistId);
+    const subObj = locationService.getById(homeSubId);
+    if (!distObj) return;
+    const matched = DISTRICTS.find(
+      (d) =>
+        d.nameBn.trim() === distObj.nameBn.trim() ||
+        d.nameEn.toLowerCase().trim() === distObj.nameEn.toLowerCase().trim()
+    );
+    if (!matched) return;
+    const payload = {
+      divisionId: matched.divisionId,
+      districtId: matched.id,
+      upazilaName: subObj ? subObj.nameBn : '',
+    };
+    try {
+      localStorage.setItem('onebd_user_location_v1', JSON.stringify(payload));
+      window.dispatchEvent(new CustomEvent('onebd-location-updated', { detail: payload }));
+    } catch {}
+  }, [homeDistId, homeSubId]);
 
   const homeDivSelectId = useId();
   const homeDistSelectId = useId();
@@ -125,6 +162,203 @@ export const HomeOverview: React.FC<HomeOverviewProps> = ({
     return found || null;
   }, [homeSubId, homeDistId]);
 
+  // Derived Local Resources for Location-Based Quick Actions
+  const homeMatchedHospital = useMemo(() => {
+    const distObj = locationService.getById(homeDistId);
+    const divObj = locationService.getById(homeDivId);
+    const distName = distObj?.nameBn || '';
+
+    if (distName.includes('গাজীপুর')) {
+      return {
+        nameBn: 'শহীদ তাজউদ্দীন আহমদ মেডিকেল কলেজ ও হাসপাতাল (গাজীপুর)',
+        nameEn: 'Shaheed Tajuddin Ahmad Medical College Hospital',
+        phone: '0249261011',
+        altPhone: '01730002234',
+        typeBn: '২৪/৭ জরুরি বিভাগ, আইসিইউ ও লিকুইড অক্সিজেন সুবিধা',
+        typeEn: '24/7 Emergency, ICU & Liquid O2 Facilities',
+        locationBn: 'রাজবাড়ি রোড, জয়দেবপুর, গাজীপুর',
+        locationEn: 'Rajbari Road, Joydebpur, Gazipur',
+      };
+    }
+
+    if (distName.includes('রংপুর')) {
+      return {
+        nameBn: 'রংপুর মেডিকেল কলেজ হাসপাতাল (RpMCH)',
+        nameEn: 'Rangpur Medical College and Hospital',
+        phone: '0521-62234',
+        altPhone: '01712284910',
+        typeBn: '১০০০ শয্যা বিশিষ্ট প্রধান টারশিয়ারি হাসপাতাল, ২০ শয্যা আইসিইউ ও সিসিইউ',
+        typeEn: '1000-bed Tertiary Hospital with 20-bed Central ICU/CCU & Burn Unit',
+        locationBn: 'মেডিকেল পূর্ব গেট, ধাপ, রংপুর সদর',
+        locationEn: 'Dhap, Medical East Gate, Rangpur Sadar',
+      };
+    }
+
+    const icuMatch = PUBLIC_ICU_DIRECTORY.find(
+      (h) =>
+        (distName && h.districtBn.includes(distName)) ||
+        (divObj && h.divisionBn.includes(divObj.nameBn))
+    );
+
+    if (icuMatch) {
+      return {
+        nameBn: icuMatch.hospitalNameBn,
+        nameEn: icuMatch.hospitalNameEn,
+        phone: icuMatch.icuHotline,
+        altPhone: icuMatch.directorateHotline,
+        typeBn: `আইসিইউ শয্যা: ${icuMatch.icuBedCapacity}টি, সিসিইউ: ${icuMatch.ccuBedCapacity}টি`,
+        typeEn: `ICU Beds: ${icuMatch.icuBedCapacity}, CCU: ${icuMatch.ccuBedCapacity}`,
+        locationBn: `${icuMatch.districtBn} জেলা সদর হাসপাতাল চত্বর`,
+        locationEn: `${icuMatch.districtEn} District Hospital Compound`,
+      };
+    }
+
+    return {
+      nameBn: `${distName || 'জেলা'} সদর হাসপাতাল ও জরুরি স্বাস্থ্য ডেক্স`,
+      nameEn: `${distObj?.nameEn || 'District'} Sadar Hospital`,
+      phone: '16263',
+      altPhone: '999',
+      typeBn: 'জাতীয় জরুরি স্বাস্থ্য হেল্পলাইন ও অ্যাম্বুলেন্স সাপোর্ট (২৪/৭)',
+      typeEn: 'National Health Helpline & Ambulance (24/7)',
+      locationBn: 'জরুরি স্বাস্থ্য হেল্পলাইন: ১৬২৬৩ বা ৯৯৯',
+      locationEn: 'Emergency Hotline: 16263 or 999',
+    };
+  }, [homeDistId, homeDivId]);
+
+  const homeMatchedFire = useMemo(() => {
+    const subObj = locationService.getById(homeSubId);
+    const distObj = locationService.getById(homeDistId);
+    const subName = subObj?.nameBn || '';
+    const distName = distObj?.nameBn || '';
+
+    if (distName.includes('গাজীপুর') || subName.includes('গাজীপুর') || subName.includes('জয়দেবপুর')) {
+      return {
+        nameBn: 'জয়দেবপুর ফায়ার সার্ভিস ও সিভিল ডিফেন্স স্টেশন',
+        nameEn: 'Joydebpur Fire Service & Civil Defense Station',
+        phone: '01730002234',
+        altPhone: '0249261999',
+        locationBn: 'বাজার রোড, জয়দেবপুর, গাজীপুর',
+        locationEn: 'Bazar Road, Joydebpur, Gazipur',
+      };
+    }
+    if (distName.includes('রংপুর') || subName.includes('রংপুর')) {
+      return {
+        nameBn: 'রংপুর ফায়ার সার্ভিস ও সিভিল ডিফেন্স স্টেশন (বিভাগীয় সদর)',
+        nameEn: 'Rangpur Fire Service & Civil Defense Station',
+        phone: '0521-62150',
+        altPhone: '01730002488',
+        locationBn: 'স্টেশন রোড, কাচারি বাজার সংলগ্ন, রংপুর সদর',
+        locationEn: 'Station Road, near Katchari Bazar, Rangpur Sadar',
+      };
+    }
+    if (distName.includes('ঢাকা')) {
+      return {
+        nameBn: 'ফায়ার সার্ভিস ও সিভিল ডিফেন্স কেন্দ্রীয় নিয়ন্ত্রণ কক্ষ (ঢাকা)',
+        nameEn: 'Fire Service Central Control Room (Dhaka)',
+        phone: '02223355555',
+        altPhone: '01730336699',
+        locationBn: 'কাজী আলাউদ্দিন রোড, ফুলবাড়িয়া, ঢাকা',
+        locationEn: 'Fulbaria, Dhaka',
+      };
+    }
+    return {
+      nameBn: `${subName || distName || 'নিকটস্থ'} ফায়ার সার্ভিস ও উদ্ধার স্টেশন`,
+      nameEn: `${subObj?.nameEn || distObj?.nameEn || 'Local'} Fire Station`,
+      phone: '102',
+      altPhone: '999',
+      locationBn: 'জরুরি ফায়ার হটলাইন: ১০২ বা ৯৯৯ (টোল-ফ্রি)',
+      locationEn: 'Emergency Fire Line: 102 or 999',
+    };
+  }, [homeSubId, homeDistId]);
+
+  const homeMatchedRailway = useMemo(() => {
+    const distObj = locationService.getById(homeDistId);
+    const distName = distObj?.nameBn || '';
+
+    if (distName.includes('গাজীপুর')) {
+      return {
+        nameBn: 'জয়দেবপুর জংশন রেলওয়ে স্টেশন (GZP)',
+        nameEn: 'Joydebpur Junction Railway Station (GZP)',
+        trainCountBn: '২২+ আন্তঃনগর ট্রেন যাত্রাবিরতি করে',
+        trainCountEn: '22+ Intercity Trains stop here',
+        popularRoutesBn: 'ঢাকা, রাজশাহী, রংপুর, সিলেট ও ময়মনসিংহ রুট',
+        popularRoutesEn: 'Dhaka, Rajshahi, Rangpur, Sylhet & Mymensingh routes',
+      };
+    }
+    if (distName.includes('রংপুর')) {
+      return {
+        nameBn: 'রংপুর রেলওয়ে জংশন স্টেশন (RNP)',
+        nameEn: 'Rangpur Railway Junction Station (RNP)',
+        trainCountBn: 'রংপুর এক্সপ্রেস (৭৭১/৭৭২), কুড়িগ্রাম এক্সপ্রেস যাত্রাবিরতি',
+        trainCountEn: 'Rangpur Express & Kurigram Express Terminal',
+        popularRoutesBn: 'ঢাকা (কমলাপুর), সান্তাহার, দিনাজপুর ও কুড়িগ্রাম রুট',
+        popularRoutesEn: 'Dhaka (Kamalapur), Santahar, Dinajpur & Kurigram routes',
+      };
+    }
+    if (
+      distName.includes('দিনাজপুর') ||
+      distName.includes('পঞ্চগড়') ||
+      distName.includes('কুড়িগ্রাম') ||
+      distName.includes('নীলফামারী') ||
+      distName.includes('লালমনিরহাট') ||
+      distName.includes('গাইবান্ধা') ||
+      distName.includes('ঠাকুরগাঁও')
+    ) {
+      return {
+        nameBn: `${distName} রেলওয়ে স্টেশন (রংপুর বিভাগীয় রুট)`,
+        nameEn: `${distObj?.nameEn || 'Regional'} Railway Station (Rangpur Div)`,
+        trainCountBn: 'একতা, দ্রুতযান ও দোলনচাঁপা এক্সপ্রেস সার্ভিস',
+        trainCountEn: 'Ekota, Drutojan & Dolonchapa Express Services',
+        popularRoutesBn: 'ঢাকা-পঞ্চগড়, সান্তাহার-রংপুর ও বুড়িমারী-লালমনিরহাট লিংক',
+        popularRoutesEn: 'Dhaka-Panchagarh, Santahar-Rangpur & Burimari lines',
+      };
+    }
+    if (distName.includes('ঢাকা')) {
+      return {
+        nameBn: 'ঢাকা (কমলাপুর / বিমানবন্দর) রেলওয়ে স্টেশন',
+        nameEn: 'Dhaka (Kamalapur / Airport) Railway Station',
+        trainCountBn: 'সকল আন্তঃনগর ট্রেনের প্রধান টার্মিনাল',
+        trainCountEn: 'Central Rail Terminal for all routes',
+        popularRoutesBn: 'চট্টগ্রাম, সিলেট, রাজশাহী, খুলনা ও রংপুর লিংক',
+        popularRoutesEn: 'Chattogram, Sylhet, Rajshahi & Khulna links',
+      };
+    }
+    if (distName.includes('চট্টগ্রাম')) {
+      return {
+        nameBn: 'চট্টগ্রাম রেলওয়ে স্টেশন (বটতলী)',
+        nameEn: 'Chattogram Railway Station (Battali)',
+        trainCountBn: 'সুবর্ণ ও সোনার বাংলা এক্সপ্রেস টার্মিনাল',
+        trainCountEn: 'Subarna & Sonar Bangla Express Terminal',
+        popularRoutesBn: 'ঢাকা, সিলেট ও ময়মনসিংহ রুট',
+        popularRoutesEn: 'Dhaka, Sylhet & Mymensingh routes',
+      };
+    }
+    return {
+      nameBn: `${distName || 'নিকটস্থ'} রেলওয়ে জংশন / স্টেশন`,
+      nameEn: `${distObj?.nameEn || 'Nearest'} Railway Station`,
+      trainCountBn: 'বাংলাদেশ রেলওয়ের সময়সূচি ও সিট ভাড়া',
+      trainCountEn: 'Bangladesh Railway schedule & seat fares',
+      popularRoutesBn: 'আন্তঃনগর ট্রেনের টিকিট ও বিরতি তালিকা',
+      popularRoutesEn: 'Intercity route stoppages & tickets',
+    };
+  }, [homeDistId]);
+
+  const homeMatchedACLand = useMemo(() => {
+    const subObj = locationService.getById(homeSubId);
+    const distObj = locationService.getById(homeDistId);
+    const subName = subObj?.nameBn || '';
+    const distName = distObj?.nameBn || '';
+
+    return {
+      nameBn: `সহকারী কমিশনার (ভূমি) কার্যালয় (${subName || distName || 'উপজেলা'})`,
+      nameEn: `AC Land Office (${subObj?.nameEn || distObj?.nameEn || 'Upazila'})`,
+      serviceBn: 'ই-নামজারি, খতিয়ান ও ভূমি উন্নয়ন কর সেবা',
+      serviceEn: 'e-Namjari, Khatian & Land Development Tax',
+      officialFeeBn: 'সর্বোচ্চ সরকারি ফি ১,১৭০ টাকা (দালালমুক্ত)',
+      officialFeeEn: 'Statutory Fee strictly 1,170 BDT',
+    };
+  }, [homeSubId, homeDistId]);
+
   const handleCopyHomePhone = (phone: string) => {
     navigator.clipboard.writeText(phone);
     setHomeCopiedPhone(phone);
@@ -139,39 +373,113 @@ export const HomeOverview: React.FC<HomeOverviewProps> = ({
         <div className="absolute -right-16 -top-16 w-80 h-80 rounded-full bg-[#F42A41]/20 blur-2xl pointer-events-none" />
         <div className="absolute right-12 bottom-6 w-48 h-48 rounded-full bg-emerald-400/10 blur-xl pointer-events-none" />
 
-        <div className="relative z-10 max-w-3xl">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 backdrop-blur-md border border-white/20 text-xs font-semibold text-emerald-200 mb-4">
-            <span className="w-2 h-2 rounded-full bg-[#F42A41]" />
-            <span>{language === 'bn' ? 'এক বাংলাদেশ · এক ঠিকানা' : 'One Bangladesh. One Place.'}</span>
-          </div>
+        <div className="relative z-10 w-full">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-8">
+            {/* Left Column: Heading, Subtitle & Search */}
+            <div className="flex-1 max-w-3xl">
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 backdrop-blur-md border border-white/20 text-xs font-semibold text-emerald-200 mb-4">
+                <span className="w-2 h-2 rounded-full bg-[#F42A41]" />
+                <span>{language === 'bn' ? 'এক বাংলাদেশ · এক ঠিকানা' : 'One Bangladesh. One Place.'}</span>
+              </div>
 
-          <h1 className="text-2xl sm:text-4xl lg:text-5xl font-black tracking-tight leading-tight">
-            {language === 'bn'
-              ? 'বাংলাদেশ সরকারি তথ্য ও নাগরিক সেবা সুপার প্ল্যাটফর্ম'
-              : 'Bangladesh Government Information & Citizen Services Platform'}
-          </h1>
-
-          <p className="mt-3 text-xs sm:text-base text-emerald-100 max-w-2xl leading-relaxed">
-            {language === 'bn'
-              ? 'এনআইডি, ই-পাসপোর্ট, জন্ম নিবন্ধন, জমির খতিয়ান ও আয়করের সঠিক অফিশিয়াল নির্দেশিকা, লাইভ আবহাওয়া এবং ৬৪ জেলার প্রশাসনিক উপাত্ত।'
-              : 'Verified statutory citizen service guides, live divisional weather, 64-district administration, and official BBS census metrics.'}
-          </p>
-
-          {/* Large Hero Search Box */}
-          <div className="mt-6 flex flex-col sm:flex-row items-center gap-2 max-w-xl">
-            <div
-              onClick={onOpenSearch}
-              className="w-full flex items-center gap-3 px-4 py-3 bg-white text-slate-800 rounded-2xl shadow-md cursor-pointer hover:bg-slate-50 transition"
-            >
-              <Search className="w-5 h-5 text-emerald-700 shrink-0" />
-              <span className="text-xs sm:text-sm text-slate-500 font-medium truncate">
+              <h1 className="text-2xl sm:text-4xl lg:text-5xl font-black tracking-tight leading-tight">
                 {language === 'bn'
-                  ? 'এনআইডি সংশোধন, ই-পাসপোর্ট, খতিয়ান বা সার্কুলার খুঁজুন...'
-                  : 'Search NID correction, e-Passport, Khatian, notices...'}
-              </span>
-              <kbd className="hidden sm:inline ml-auto text-[10px] bg-slate-100 text-slate-500 px-2 py-0.5 rounded border border-slate-200">
-                ⌘K
-              </kbd>
+                  ? 'বাংলাদেশ সরকারি তথ্য ও নাগরিক সেবা সুপার প্ল্যাটফর্ম'
+                  : 'Bangladesh Government Information & Citizen Services Platform'}
+              </h1>
+
+              <p className="mt-3 text-xs sm:text-base text-emerald-100 max-w-2xl leading-relaxed">
+                {language === 'bn'
+                  ? 'এনআইডি, ই-পাসপোর্ট, জন্ম নিবন্ধন, জমির খতিয়ান ও আয়করের সঠিক অফিশিয়াল নির্দেশিকা, লাইভ আবহাওয়া এবং ৬৪ জেলার প্রশাসনিক উপাত্ত।'
+                  : 'Verified statutory citizen service guides, live divisional weather, 64-district administration, and official BBS census metrics.'}
+              </p>
+
+              {/* Large Hero Search Box */}
+              <div className="mt-6 flex flex-col sm:flex-row items-center gap-2 max-w-xl">
+                <div
+                  onClick={onOpenSearch}
+                  className="w-full flex items-center gap-3 px-4 py-3 bg-white text-slate-800 rounded-2xl shadow-md cursor-pointer hover:bg-slate-50 transition"
+                >
+                  <Search className="w-5 h-5 text-emerald-700 shrink-0" />
+                  <span className="text-xs sm:text-sm text-slate-500 font-medium truncate">
+                    {language === 'bn'
+                      ? 'এনআইডি সংশোধন, ই-পাসপোর্ট, খতিয়ান বা সার্কুলার খুঁজুন...'
+                      : 'Search NID correction, e-Passport, Khatian, notices...'}
+                  </span>
+                  <kbd className="hidden sm:inline ml-auto text-[10px] bg-slate-100 text-slate-500 px-2 py-0.5 rounded border border-slate-200">
+                    ⌘K
+                  </kbd>
+                </div>
+              </div>
+            </div>
+
+            {/* Right Column: Bangladesh Quick Intelligence Card (balances desktop view) */}
+            <div className="hidden lg:flex flex-col gap-2.5 w-80 xl:w-96 shrink-0 bg-white/10 backdrop-blur-md border border-white/20 rounded-2xl p-4 shadow-xl">
+              <div className="flex items-center justify-between pb-2 border-b border-white/15">
+                <div className="flex items-center gap-2">
+                  <div className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
+                  <span className="font-extrabold text-xs text-white uppercase tracking-wider">
+                    {language === 'bn' ? 'জাতীয় সংসদ ও শাসন কাঠামো' : 'Governance & Intel'}
+                  </span>
+                </div>
+                <span className="px-2 py-0.5 rounded-full bg-amber-400/20 text-amber-300 text-[10px] font-bold border border-amber-300/30">
+                  {language === 'bn' ? '২০২৬ নির্বাচনী আসন' : '2026 Seats'}
+                </span>
+              </div>
+
+              <div className="space-y-2 text-xs">
+                <button
+                  onClick={() => onTabChange('elections')}
+                  className="w-full flex items-center justify-between p-2 rounded-xl bg-emerald-400/20 hover:bg-emerald-400/30 border border-emerald-300/30 transition text-left group"
+                >
+                  <div className="flex items-center gap-2">
+                    <Vote className="w-4 h-4 text-emerald-200 group-hover:scale-110 transition-transform" />
+                    <span className="font-bold text-white text-xs">{language === 'bn' ? 'বাংলাদেশ নির্বাচন ইকোসিস্টেম (১৯৭৩–২০২৬)' : 'Election Ecosystem (1973–2026)'}</span>
+                  </div>
+                  <span className="text-[11px] font-extrabold text-emerald-200">/elections &rarr;</span>
+                </button>
+
+                <button
+                  onClick={() => onTabChange('gov-election')}
+                  className="w-full flex items-center justify-between p-2 rounded-xl bg-white/10 hover:bg-white/20 transition text-left group"
+                >
+                  <div className="flex items-center gap-2">
+                    <Vote className="w-4 h-4 text-amber-300 group-hover:scale-110 transition-transform" />
+                    <span className="font-bold text-white text-xs">{language === 'bn' ? '৩০০ সংসদীয় আসন ডিরেক্টরি' : '300 Parliamentary Seats'}</span>
+                  </div>
+                  <span className="text-[11px] font-extrabold text-amber-300">১-৩০০ আসন &rarr;</span>
+                </button>
+
+                <button
+                  onClick={() => onTabChange('gov-election')}
+                  className="w-full flex items-center justify-between p-2 rounded-xl bg-white/10 hover:bg-white/20 transition text-left group"
+                >
+                  <div className="flex items-center gap-2">
+                    <Landmark className="w-4 h-4 text-emerald-300 group-hover:scale-110 transition-transform" />
+                    <span className="font-bold text-white text-xs">{language === 'bn' ? '১৮ সদস্যের উপদেষ্টা ও মন্ত্রী পরিষদ' : '18-Member Cabinet Council'}</span>
+                  </div>
+                  <span className="text-[11px] font-extrabold text-emerald-300">গেজেট &rarr;</span>
+                </button>
+
+                <button
+                  onClick={() => onTabChange('emergency')}
+                  className="w-full flex items-center justify-between p-2 rounded-xl bg-white/10 hover:bg-white/20 transition text-left group"
+                >
+                  <div className="flex items-center gap-2">
+                    <ShieldAlert className="w-4 h-4 text-rose-300 group-hover:scale-110 transition-transform" />
+                    <span className="font-bold text-white text-xs">{language === 'bn' ? '২৪/৭ জাতীয় জরুরি হেল্পলাইন' : '24/7 National Emergency SOS'}</span>
+                  </div>
+                  <span className="text-[11px] font-black text-rose-300">৯৯৯ / ৩৩৩ &rarr;</span>
+                </button>
+
+                <div className="pt-2 border-t border-white/15 flex items-center justify-between text-[11px] text-emerald-200">
+                  <span className="flex items-center gap-1">
+                    <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
+                    <span>{language === 'bn' ? '১০০% বাস্তব উপাত্ত' : '100% Verified Real Data'}</span>
+                  </span>
+                  <span className="text-[10px] text-emerald-300/80">.gov.bd সূত্র</span>
+                </div>
+              </div>
             </div>
           </div>
 
@@ -179,38 +487,38 @@ export const HomeOverview: React.FC<HomeOverviewProps> = ({
           <div className="mt-8 pt-6 border-t border-white/15 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 text-xs">
             <button
               onClick={() => onTabChange('locations')}
-              className="text-left p-2.5 rounded-xl bg-white/10 hover:bg-white/15 transition border border-white/10"
+              className="text-left p-3 rounded-2xl bg-white/10 hover:bg-white/15 transition border border-white/10"
             >
               <span className="block text-emerald-300 text-[11px] font-medium">{language === 'bn' ? 'মোট বিভাগ' : 'Divisions'}</span>
-              <span className="text-lg font-bold text-white">৮ টি</span>
+              <span className="text-xl font-black text-white">৮ টি</span>
             </button>
             <button
               onClick={() => onTabChange('locations')}
-              className="text-left p-2.5 rounded-xl bg-white/10 hover:bg-white/15 transition border border-white/10"
+              className="text-left p-3 rounded-2xl bg-white/10 hover:bg-white/15 transition border border-white/10"
             >
               <span className="block text-emerald-300 text-[11px] font-medium">{language === 'bn' ? 'প্রশাসনিক জেলা' : 'Districts'}</span>
-              <span className="text-lg font-bold text-white">৬৪ টি</span>
+              <span className="text-xl font-black text-white">৬৪ টি</span>
             </button>
             <button
               onClick={() => onTabChange('locations')}
-              className="text-left p-2.5 rounded-xl bg-white/10 hover:bg-white/15 transition border border-white/10"
+              className="text-left p-3 rounded-2xl bg-white/10 hover:bg-white/15 transition border border-white/10"
             >
               <span className="block text-emerald-300 text-[11px] font-medium">{language === 'bn' ? 'উপজেলা' : 'Upazilas'}</span>
-              <span className="text-lg font-bold text-white">৪৯৫ টি</span>
+              <span className="text-xl font-black text-white">৪৯৫ টি</span>
             </button>
             <button
               onClick={() => onTabChange('locations')}
-              className="text-left p-2.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 transition border border-emerald-400/30"
+              className="text-left p-3 rounded-2xl bg-emerald-500/20 hover:bg-emerald-500/30 transition border border-emerald-400/30"
             >
               <span className="block text-emerald-200 text-[11px] font-bold">{language === 'bn' ? 'ইউনিয়ন পরিষদ' : 'Union Parishads'}</span>
-              <span className="text-lg font-extrabold text-emerald-100">৪,৫৭১ টি</span>
+              <span className="text-xl font-black text-emerald-100">৪,৫৭১ টি</span>
             </button>
             <button
               onClick={() => onTabChange('statistics')}
-              className="text-left p-2.5 rounded-xl bg-white/10 hover:bg-white/15 transition border border-white/10 col-span-2 sm:col-span-1"
+              className="text-left p-3 rounded-2xl bg-white/10 hover:bg-white/15 transition border border-white/10 col-span-2 sm:col-span-1"
             >
               <span className="block text-emerald-300 text-[11px] font-medium">{language === 'bn' ? 'মোট জনসংখ্যা (শুমারি)' : 'Population (Census)'}</span>
-              <span className="text-lg font-bold text-white">১৬.৯৮ কোটি</span>
+              <span className="text-xl font-black text-white">১৬.৯৮ কোটি</span>
             </button>
           </div>
         </div>
@@ -249,8 +557,8 @@ export const HomeOverview: React.FC<HomeOverviewProps> = ({
             </button>
           </div>
 
-          {/* 4 Quick Navigation Pills */}
-          <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 mt-5 pt-4 border-t border-emerald-700/50 text-xs">
+          {/* 5 Quick Navigation Pills */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 mt-5 pt-4 border-t border-emerald-700/50 text-xs">
             <div
               onClick={() => onTabChange('services')}
               className="p-3 bg-white/10 hover:bg-white/15 rounded-xl cursor-pointer transition border border-white/10 flex items-center gap-2.5"
@@ -281,6 +589,31 @@ export const HomeOverview: React.FC<HomeOverviewProps> = ({
                 </span>
                 <span className="text-[11px] text-emerald-200/80">
                   {language === 'bn' ? 'ডিজিটাল চেকলিস্ট ও প্রিন্ট' : 'Interactive checklist'}
+                </span>
+              </div>
+            </div>
+
+            <div
+              onClick={() => {
+                trackClick('epaper.read', 'newspapers', '/home');
+                onTabChange('newspapers');
+              }}
+              className="p-3 bg-amber-500/20 hover:bg-amber-500/30 rounded-xl cursor-pointer transition border border-amber-400/40 flex items-center gap-2.5"
+            >
+              <div className="w-8 h-8 rounded-lg bg-amber-400/30 flex items-center justify-center shrink-0">
+                <Newspaper className="w-4 h-4 text-amber-300" />
+              </div>
+              <div>
+                <div className="flex items-center gap-1">
+                  <span className="font-bold text-white block">
+                    {language === 'bn' ? 'ফ্রি ই-পেপার ও পত্রিকা' : 'Free e-Papers'}
+                  </span>
+                  <span className="px-1 py-0.2 bg-amber-400 text-slate-950 font-black text-[9px] rounded">
+                    NEW
+                  </span>
+                </div>
+                <span className="text-[11px] text-amber-200/90">
+                  {language === 'bn' ? 'অনলাইনে বিনামূল্যে পড়ুন' : 'Read Free Online'}
                 </span>
               </div>
             </div>
@@ -319,6 +652,175 @@ export const HomeOverview: React.FC<HomeOverviewProps> = ({
               </div>
             </div>
           </div>
+        </div>
+      </div>
+
+      {/* NEW: Free e-Papers & Online Newspaper Portal Spotlight */}
+      <div
+        onClick={() => {
+          trackClick('epaper.read', 'newspapers', '/home');
+          onTabChange('newspapers');
+        }}
+        className="p-5 sm:p-6 rounded-2xl bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white shadow-xl cursor-pointer hover:shadow-2xl transition relative overflow-hidden group border border-indigo-500/30"
+      >
+        <div className="absolute right-0 top-0 w-80 h-80 bg-indigo-500/10 rounded-full blur-3xl group-hover:scale-110 transition duration-500" />
+        <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-5">
+          <div className="space-y-2">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-400/30 text-xs font-black">
+              <Newspaper className="w-3.5 h-3.5" />
+              <span>{language === 'bn' ? 'নতুন সংযুক্ত: জনপ্রিয় ফ্রি ই-পেপার ও সংবাদ মাধ্যম' : 'Newly Added: Free e-Papers & Newspaper Reader'}</span>
+            </div>
+            <h3 className="text-xl sm:text-2xl font-black tracking-tight text-white flex items-center gap-2">
+              <span>{language === 'bn' ? 'অনলাইনে বিনামূল্যে দৈনিক পত্রিকা ও ই-পেপার পড়ুন' : 'Read Free Daily Newspapers & e-Papers Online'}</span>
+              <span className="text-xs px-2 py-0.5 rounded-full bg-emerald-500 text-white font-bold">২১+ পত্রিকা</span>
+            </h3>
+            <p className="text-xs sm:text-sm text-slate-300 max-w-3xl leading-relaxed">
+              {language === 'bn'
+                ? 'সমকাল, যুগান্তর, ইত্তেফাক, কালের কণ্ঠ, বাংলাদেশ প্রতিদিন, আজকের পত্রিকা, মানবজমিন, যায়যায়দিন, আলোকিত বাংলাদেশ, বিজনেস বাংলাদেশ, মানবকণ্ঠ, সময়ের আলো, আমাদের সময়, আমার দেশ, নয়া দিগন্ত, কালবেলা এবং ইংরেজি দ্য ফিন্যান্সিয়াল এক্সপ্রেস, ঢাকা ট্রিবিউন, বিবিসি বাংলা ও আন্তর্জাতিক গণমাধ্যম।'
+                : 'Direct digital reading access to popular Bangla and English e-papers: Samakal, Jugantor, Ittefaq, Kaler Kantho, BD Pratidin, The Financial Express, Dhaka Tribune, BBC Bangla, and global news agencies.'}
+            </p>
+
+            <div className="flex flex-wrap gap-2 pt-1 text-xs">
+              <span className="px-2.5 py-1 rounded-lg bg-white/10 text-indigo-200 border border-white/10 font-medium">
+                📰 {language === 'bn' ? '১৬টি বাংলা ই-পেপার' : '16 Bangla e-Papers'}
+              </span>
+              <span className="px-2.5 py-1 rounded-lg bg-white/10 text-indigo-200 border border-white/10 font-medium">
+                🌐 {language === 'bn' ? '৫টি ইংরেজি দৈনিক' : '5 English Dailies'}
+              </span>
+              <span className="px-2.5 py-1 rounded-lg bg-white/10 text-indigo-200 border border-white/10 font-medium">
+                🌍 {language === 'bn' ? '৮টি আন্তর্জাতিক মিডিয়া' : '8 Global Outlets'}
+              </span>
+              <span className="px-2.5 py-1 rounded-lg bg-white/10 text-indigo-200 border border-white/10 font-medium">
+                ⭐ {language === 'bn' ? 'প্রিয় পত্রিকা পিন সুবিধা' : 'Pin Favorite Papers'}
+              </span>
+            </div>
+          </div>
+
+          <button className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-indigo-500 hover:bg-indigo-400 text-white font-black text-xs sm:text-sm shrink-0 shadow-lg group-hover:scale-105 transition">
+            <span>{language === 'bn' ? 'ই-পেপার হাব খুলুন' : 'Open e-Paper Hub'}</span>
+            <ArrowRight className="w-4 h-4" />
+          </button>
+        </div>
+      </div>
+
+      {/* MASTER INTELLIGENCE: Bangladesh Government, Parliament & Election Intelligence System */}
+      <div
+        onClick={() => {
+          trackClick('gov_intel.open_dashboard', 'intelligence', '/home');
+          onTabChange('gov-election');
+        }}
+        className="p-5 sm:p-6 rounded-2xl bg-gradient-to-r from-emerald-950 via-teal-950 to-slate-950 text-white shadow-xl cursor-pointer hover:shadow-2xl transition relative overflow-hidden group border border-emerald-500/40"
+      >
+        <div className="absolute right-0 top-0 w-80 h-80 bg-emerald-500/10 rounded-full blur-3xl group-hover:scale-110 transition duration-500" />
+        <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-5">
+          <div className="space-y-2">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 text-xs font-black">
+              <Landmark className="w-3.5 h-3.5" />
+              <span>{language === 'bn' ? 'মাস্টার সিস্টেম: বাংলাদেশ সরকার, জাতীয় সংসদ ও নির্বাচন ইন্টেলিজেন্স' : 'Master System: Gov, Parliament & Election Intelligence'}</span>
+            </div>
+            <h3 className="text-xl sm:text-2xl font-black tracking-tight text-white flex items-center gap-2">
+              <span>{language === 'bn' ? '৩০০ সংসদীয় আসন, উপদেষ্টা ও মন্ত্রী পরিষদ এবং নির্বাচন রোডম্যাপ' : '300 Constituencies, Cabinet Ministers & Election Roadmap'}</span>
+              <span className="text-xs px-2 py-0.5 rounded-full bg-emerald-500 text-white font-bold">২০২৬ রূপরেখা</span>
+            </h3>
+            <p className="text-xs sm:text-sm text-emerald-100/90 max-w-3xl leading-relaxed">
+              {language === 'bn'
+                ? '১ম থেকে ১৩তম জাতীয় সংসদ, ৩শ সংসদীয় আসনের সীমানা ও ভোটার সংখ্যা, ১৪ জন রাষ্ট্রীয় উপদেষ্টা ও মন্ত্রী, নির্বাচন কমিশন ও সাংবিধানিক সংস্থা, ৮ বিভাগীয় কমিশনার ও ৬৪ জেলা প্রশাসক এবং ঐতিহাসিক নির্বাচনের ফলাফল আর্কাইভ।'
+                : '1st to 13th Parliament, 300 Constituency delimitations & voters, 14 Cabinet Members, Election Commission & Constitutional bodies, 64 Deputy Commissioners, and historical election archives.'}
+            </p>
+
+            <div className="flex flex-wrap gap-2 pt-1 text-xs">
+              <span className="px-2.5 py-1 rounded-lg bg-white/10 text-emerald-200 border border-white/10 font-medium">
+                🏛️ {language === 'bn' ? '৩০০ সংসদীয় আসন' : '300 Constituencies'}
+              </span>
+              <span className="px-2.5 py-1 rounded-lg bg-white/10 text-emerald-200 border border-white/10 font-medium">
+                👑 {language === 'bn' ? 'উপদেষ্টা ও মন্ত্রী পরিষদ' : 'Cabinet Ministers'}
+              </span>
+              <span className="px-2.5 py-1 rounded-lg bg-white/10 text-emerald-200 border border-white/10 font-medium">
+                ⚖️ {language === 'bn' ? 'সাংবিধানিক প্রতিষ্ঠান' : 'Constitutional Bodies'}
+              </span>
+              <span className="px-2.5 py-1 rounded-lg bg-white/10 text-emerald-200 border border-white/10 font-medium">
+                🗳️ {language === 'bn' ? 'ভোটকেন্দ্র ও ফলাফল আর্কাইভ' : 'Polling & Results'}
+              </span>
+            </div>
+          </div>
+
+          <div className="flex flex-col sm:flex-row gap-2.5 shrink-0">
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                trackClick('election_ecosystem.open_portal', 'elections', '/home');
+                onTabChange('elections');
+              }}
+              className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs sm:text-sm shadow-lg transition"
+            >
+              <Vote className="w-4 h-4" />
+              <span>{language === 'bn' ? 'নির্বাচন ইকোসিস্টেম (/elections)' : 'Election Ecosystem (/elections)'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                trackClick('gov_intel.open_dashboard', 'intelligence', '/home');
+                onTabChange('gov-election');
+              }}
+              className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-white font-black text-xs sm:text-sm shadow-lg transition"
+            >
+              <span>{language === 'bn' ? 'ইন্টেলিজেন্স হাব খুলুন' : 'Open Intelligence Hub'}</span>
+              <ArrowRight className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* NEW TODAY: Daily Bazar, Railway Schedules & Smart Utilities Super Hub */}
+      <div
+        onClick={() => onTabChange('bazar-utility')}
+        className="p-5 sm:p-6 rounded-2xl bg-gradient-to-r from-emerald-900 via-teal-900 to-amber-950 text-white shadow-xl cursor-pointer hover:shadow-2xl transition relative overflow-hidden group border border-emerald-400/40"
+      >
+        <div className="absolute right-0 top-0 w-80 h-80 bg-amber-400/10 rounded-full blur-3xl group-hover:scale-110 transition duration-500" />
+        <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-5">
+          <div className="space-y-2">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/30 text-xs font-black">
+              <Sparkles className="w-3.5 h-3.5" />
+              <span>{language === 'bn' ? 'আজকের নতুন ফিচার: ৬টি অত্যাবশ্যক গণসেবা' : "Today's New Features: 6 Essential Public Utilities"}</span>
+            </div>
+            <h3 className="text-xl sm:text-2xl font-black tracking-tight text-white">
+              {language === 'bn'
+                ? 'নিত্যপ্রয়োজনীয় বাজার দর, রেলওয়ে ট্রেন সময়সূচি ও স্মার্ট জনসেবা'
+                : 'Daily Commodity Bazar, Railway Schedules & Smart Public Hub'}
+            </h3>
+            <p className="text-xs sm:text-sm text-emerald-100/90 max-w-3xl leading-relaxed">
+              {language === 'bn'
+                ? 'টিসিবি ও ডিএএম খুচরা বাজার দর, আন্তঃনগর ট্রেনের টিকিট ও বিরতি তালিকা, জেলাভিত্তিক ব্লাড ব্যাংক ও আইসিইউ, সর্বজনীন পেনশন স্কিম, ১,১৭০ টাকার ই-নামজারি ও বিদ্যুৎ বিল স্ল্যাব ক্যালকুলেটর।'
+                : 'TCB/DAM daily retail rates, Bangladesh Railway train fares & halts, emergency blood/ICU network, U-Pension calculator, and BERC electricity slab tariffs.'}
+            </p>
+
+            {/* Feature Highlights Pills */}
+            <div className="flex flex-wrap gap-2 pt-1 text-xs">
+              <span className="px-2.5 py-1 rounded-lg bg-white/10 text-emerald-200 border border-white/10 font-bold flex items-center gap-1.5">
+                <ShoppingBag className="w-3.5 h-3.5 text-amber-300" />
+                {language === 'bn' ? 'নিত্যপণ্য বাজার দর' : 'Daily Bazar Rates'}
+              </span>
+              <span className="px-2.5 py-1 rounded-lg bg-white/10 text-emerald-200 border border-white/10 font-bold flex items-center gap-1.5">
+                <Train className="w-3.5 h-3.5 text-emerald-300" />
+                {language === 'bn' ? 'রেলওয়ে ট্রেন শিডিউল' : 'Railway Schedules'}
+              </span>
+              <span className="px-2.5 py-1 rounded-lg bg-white/10 text-emerald-200 border border-white/10 font-bold flex items-center gap-1.5">
+                <HeartPulse className="w-3.5 h-3.5 text-rose-300" />
+                {language === 'bn' ? 'রক্তদাতা ও আইসিইউ' : 'Blood & ICU Desk'}
+              </span>
+              <span className="px-2.5 py-1 rounded-lg bg-white/10 text-emerald-200 border border-white/10 font-bold flex items-center gap-1.5">
+                <Coins className="w-3.5 h-3.5 text-amber-300" />
+                {language === 'bn' ? 'সর্বজনীন পেনশন' : 'U-Pension'}
+              </span>
+            </div>
+          </div>
+
+          <button className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs sm:text-sm shrink-0 shadow-lg group-hover:scale-105 transition">
+            <span>{language === 'bn' ? 'মডিউল খুলুন' : 'Explore All New Services'}</span>
+            <ArrowRight className="w-4 h-4 text-slate-950" />
+          </button>
         </div>
       </div>
 
@@ -450,15 +952,15 @@ export const HomeOverview: React.FC<HomeOverviewProps> = ({
           <div className="space-y-1">
             <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 text-[11px] font-bold">
               <Users className="w-3.5 h-3.5 text-emerald-400" />
-              <span>{language === 'bn' ? 'জাতীয় সংসদ ও স্থানীয় সরকার জনপ্রতিনিধি' : 'Elected Public Representatives'}</span>
+              <span>{language === 'bn' ? '২০২৬ নির্বাচনী এমপি, মন্ত্রী পরিষদ ও জনপ্রতিনিধি' : '2026 Election MPs, Ministers & Representatives'}</span>
             </div>
             <h3 className="text-lg sm:text-xl font-extrabold tracking-tight">
-              {language === 'bn' ? 'সংসদ সদস্য (MP) ও মেয়র-চেয়ারম্যানদের মোবাইল ও যোগাযোগ ডিরেক্টরি' : 'Members of Parliament (MP), Mayors & Upazila Chairmen Contacts'}
+              {language === 'bn' ? '২০২৬ সংসদীয় আসন (১-৩০০), মন্ত্রী পরিষদ ও মেয়র-চেয়ারম্যান ডিরেক্টরি' : '2026 Parliament Seats (1-300), Ministers & Mayors Directory'}
             </h3>
             <p className="text-xs sm:text-sm text-emerald-200/80 max-w-2xl leading-relaxed">
               {language === 'bn'
-                ? 'জাতীয় সংসদের ৩০০ আসনের সংসদ সদস্য (এমপি), সিটি কর্পোরেশন মেয়র এবং উপজেলা চেয়ারম্যানদের মোবাইল নম্বর, ইমেইল, নির্বাচনী আসন ও কার্যালয়ের ঠিকানা।'
-                : 'Direct official mobile numbers, email addresses, constituency details, and office addresses of MPs, City Mayors, and Upazila Chairmen.'}
+                ? 'বাংলাদেশের ৩০০ সংসদীয় আসনের আসন বিন্যাস ও এমপি সমন্বয়ক, রাষ্ট্রীয় উপদেষ্টা ও মন্ত্রী পরিষদ ২০২৬, ১২টি সিটি মেয়র ও স্থানীয় সরকারের ফোন নম্বর ও অফিস ঠিকানা।'
+                : 'Bangladesh 300 parliamentary constituencies, 2026 Cabinet Ministers & Advisors, 12 City Mayors, and local government leadership contacts.'}
             </p>
           </div>
           <button className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-600 text-white font-bold text-xs sm:text-sm shrink-0 shadow-md group-hover:bg-emerald-500 transition">
@@ -882,10 +1384,528 @@ export const HomeOverview: React.FC<HomeOverviewProps> = ({
               >
                 <span>{language === 'bn' ? 'সকল থানা ও ওসির নম্বর' : 'All OCs'}</span>
               </button>
+
+              {onOpenNotifications && (
+                <button
+                  onClick={onOpenNotifications}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 hover:bg-emerald-100 text-[#006A4E] dark:text-emerald-300 font-bold border border-emerald-200 dark:border-emerald-800 transition"
+                >
+                  <Bell className="w-3.5 h-3.5" />
+                  <span>
+                    {language === 'bn'
+                      ? `এলাকার বিজ্ঞপ্তি${typeof localAlertsCount === 'number' ? ` (${localAlertsCount})` : ''}`
+                      : `Local Alerts${typeof localAlertsCount === 'number' ? ` (${localAlertsCount})` : ''}`}
+                  </span>
+                </button>
+              )}
             </div>
           </div>
         )}
       </div>
+
+      {/* ========================================================================= */}
+      {/* NEW: LOCATION-BASED QUICK ACTIONS SECTION                                */}
+      {/* Provides instant shortcuts for Nearest Police Station, Local Hospital,   */}
+      {/* Fire Station, Railway Hub, AC Land Office, and Utilities based on location */}
+      {/* ========================================================================= */}
+      <div className="space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <div className="flex items-center gap-2 text-xs font-bold text-blue-700 dark:text-blue-400 uppercase tracking-wider">
+              <Compass className="w-4 h-4 text-blue-600" />
+              <span>{language === 'bn' ? 'স্থানীয় কুইক অ্যাকশন' : 'Local Quick Actions'}</span>
+              <span>·</span>
+              <span className="text-slate-500">
+                {language === 'bn' ? 'লোকেশনভিত্তিক জরুরি শর্টকাট' : 'Location-Based Shortcuts'}
+              </span>
+            </div>
+            <h2 className="text-lg sm:text-xl font-black text-slate-900 dark:text-white mt-0.5 flex items-center gap-2">
+              <span>
+                {language === 'bn'
+                  ? 'আপনার এলাকার জরুরি সেবা ও তাৎক্ষণিক শর্টকাট'
+                  : 'Quick Actions & Emergency Shortcuts for Your Area'}
+              </span>
+            </h2>
+            <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
+              {language === 'bn' ? (
+                <>
+                  বর্তমান লোকেশন:{' '}
+                  <span className="font-extrabold text-blue-700 dark:text-blue-400">
+                    {homeFocusLoc ? homeFocusLoc.nameBn : 'গাজীপুর সদর'}
+                  </span>
+                  , {locationService.getById(homeDistId)?.nameBn || 'গাজীপুর'} জেলা
+                </>
+              ) : (
+                <>
+                  Selected Area:{' '}
+                  <span className="font-extrabold text-blue-700 dark:text-blue-400">
+                    {homeFocusLoc ? homeFocusLoc.nameEn : 'Gazipur Sadar'}
+                  </span>
+                  , {locationService.getById(homeDistId)?.nameEn || 'Gazipur'} District
+                </>
+              )}
+            </p>
+          </div>
+
+          {/* Quick Location Preset Selector Chips */}
+          <div className="flex items-center gap-1.5 flex-wrap text-xs">
+            <span className="text-[11px] text-slate-400 font-semibold mr-1">
+              {language === 'bn' ? 'জনপ্রিয় এলাকা:' : 'Quick Presets:'}
+            </span>
+            <button
+              onClick={() => {
+                setHomeDivId('div-30');
+                setHomeDistId('dist-3033');
+                setHomeSubId('upz-3033-01');
+                setHomeLeafId('');
+              }}
+              className={`px-2.5 py-1 rounded-lg font-bold transition text-[11px] ${
+                homeDistId === 'dist-3033'
+                  ? 'bg-blue-600 text-white shadow-sm'
+                  : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200'
+              }`}
+            >
+              জয়দেবপুর (গাজীপুর)
+            </button>
+            <button
+              onClick={() => {
+                setHomeDivId('div-30');
+                setHomeDistId('dist-3026');
+                setHomeSubId('upz-3026-02');
+                setHomeLeafId('');
+              }}
+              className={`px-2.5 py-1 rounded-lg font-bold transition text-[11px] ${
+                homeDistId === 'dist-3026'
+                  ? 'bg-blue-600 text-white shadow-sm'
+                  : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200'
+              }`}
+            >
+              সাভার (ঢাকা)
+            </button>
+            <button
+              onClick={() => {
+                setHomeDivId('div-20');
+                setHomeDistId('dist-2015');
+                setHomeSubId('');
+                setHomeLeafId('');
+              }}
+              className={`px-2.5 py-1 rounded-lg font-bold transition text-[11px] ${
+                homeDistId === 'dist-2015'
+                  ? 'bg-blue-600 text-white shadow-sm'
+                  : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200'
+              }`}
+            >
+              চট্টগ্রাম সদর
+            </button>
+            <button
+              onClick={() => {
+                setHomeDivId('div-50');
+                setHomeDistId('dist-5081');
+                setHomeSubId('');
+                setHomeLeafId('');
+              }}
+              className={`px-2.5 py-1 rounded-lg font-bold transition text-[11px] ${
+                homeDistId === 'dist-5081'
+                  ? 'bg-blue-600 text-white shadow-sm'
+                  : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200'
+              }`}
+            >
+              রাজশাহী সদর
+            </button>
+            <button
+              onClick={() => {
+                setHomeDivId('div-55');
+                setHomeDistId('dist-5585');
+                setHomeSubId('');
+                setHomeLeafId('');
+              }}
+              className={`px-2.5 py-1 rounded-lg font-bold transition text-[11px] ${
+                homeDistId === 'dist-5585'
+                  ? 'bg-emerald-600 text-white shadow-sm'
+                  : 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-100 border border-emerald-300 dark:border-emerald-800'
+              }`}
+            >
+              রংপুর সদর (রংপুর)
+            </button>
+          </div>
+        </div>
+
+        {/* 6 Quick Action Location Cards Grid */}
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          {/* 1. Nearest Police Station Shortcut */}
+          <div className="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-blue-200/80 dark:border-blue-900/40 shadow-sm hover:shadow-md transition flex flex-col justify-between space-y-3">
+            <div className="space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <div className="w-8 h-8 rounded-xl bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-blue-300 flex items-center justify-center font-black">
+                    <ShieldCheck className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <span className="text-[10px] font-bold text-blue-600 dark:text-blue-400 uppercase tracking-wide block">
+                      {language === 'bn' ? 'নিকটস্থ থানা ও ওসি' : 'Nearest Police Station'}
+                    </span>
+                    <h3 className="font-extrabold text-slate-900 dark:text-white text-sm sm:text-base">
+                      {homeMatchedPolice
+                        ? (language === 'bn' ? homeMatchedPolice.stationBn : homeMatchedPolice.stationEn) + (language === 'bn' ? ' থানা' : ' Thana')
+                        : (language === 'bn' ? 'জয়দেবপুর থানা (গাজীপুর)' : 'Joydebpur Thana')}
+                    </h3>
+                  </div>
+                </div>
+                <span className="px-2 py-0.5 rounded-full bg-blue-50 dark:bg-blue-950 text-blue-700 dark:text-blue-300 text-[10px] font-bold shrink-0">
+                  ২৪ ঘণ্টা
+                </span>
+              </div>
+
+              <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800 text-xs space-y-1">
+                <div className="flex items-center justify-between">
+                  <span className="text-slate-500 font-medium">
+                    {homeMatchedPolice ? homeMatchedPolice.designationBn : (language === 'bn' ? 'ওসি জয়দেবপুর' : 'OC Joydebpur')}:
+                  </span>
+                  <span className="font-mono font-bold text-slate-900 dark:text-slate-100">
+                    {homeMatchedPolice ? homeMatchedPolice.phone : '01713373363'}
+                  </span>
+                </div>
+                <p className="text-[11px] text-slate-500 leading-tight">
+                  {language === 'bn'
+                    ? 'আকস্মিক অপরাধ, চুরি, মারামারি বা নিরাপত্তার প্রয়োজনে সরাসরি ওসির সরকারি নম্বরে যোগাযোগ করুন।'
+                    : 'Contact the designated Officer-in-Charge for any law enforcement emergency.'}
+                </p>
+              </div>
+            </div>
+
+            <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center gap-2">
+              <a
+                href={`tel:${homeMatchedPolice ? homeMatchedPolice.phone : '01713373363'}`}
+                className="flex-1 py-2 px-3 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm transition active:scale-95"
+              >
+                <PhoneCall className="w-3.5 h-3.5" />
+                <span>{language === 'bn' ? 'ওসিকে কল করুন' : 'Call OC'}</span>
+              </a>
+
+              <button
+                onClick={() => onTabChange('drafts')}
+                className="py-2 px-3 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 text-slate-700 dark:text-slate-300 rounded-xl text-xs font-bold flex items-center gap-1 transition"
+                title="GD Draft"
+              >
+                <FileText className="w-3.5 h-3.5" />
+                <span>{language === 'bn' ? 'জিডি' : 'GD Draft'}</span>
+              </button>
+
+              <button
+                onClick={() => {
+                  if (homeMatchedPolice && onSelectPolice) {
+                    onSelectPolice(homeMatchedPolice.stationBn);
+                  } else {
+                    onTabChange('police');
+                  }
+                }}
+                className="p-2 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 text-slate-700 dark:text-slate-300 rounded-xl transition"
+                title="All Police Directory"
+              >
+                <Search className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </div>
+
+          {/* 2. Local Hospital & ICU Shortcut */}
+          <div className="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-rose-200/80 dark:border-rose-900/40 shadow-sm hover:shadow-md transition flex flex-col justify-between space-y-3">
+            <div className="space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <div className="w-8 h-8 rounded-xl bg-rose-100 dark:bg-rose-950 text-rose-700 dark:text-rose-300 flex items-center justify-center font-black">
+                    <HeartPulse className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <span className="text-[10px] font-bold text-rose-600 dark:text-rose-400 uppercase tracking-wide block">
+                      {language === 'bn' ? 'স্থানীয় সরকারি হাসপাতাল' : 'Local Public Hospital'}
+                    </span>
+                    <h3 className="font-extrabold text-slate-900 dark:text-white text-sm sm:text-base truncate max-w-[200px]">
+                      {language === 'bn' ? homeMatchedHospital.nameBn : homeMatchedHospital.nameEn}
+                    </h3>
+                  </div>
+                </div>
+                <span className="px-2 py-0.5 rounded-full bg-rose-50 dark:bg-rose-950 text-rose-700 dark:text-rose-300 text-[10px] font-bold shrink-0">
+                  ইমার্জেন্সি
+                </span>
+              </div>
+
+              <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800 text-xs space-y-1">
+                <div className="flex items-center justify-between">
+                  <span className="text-slate-500 font-medium">
+                    {language === 'bn' ? 'জরুরি বিভাগ / আইসিইউ:' : 'Emergency / ICU:'}
+                  </span>
+                  <span className="font-mono font-bold text-rose-600 dark:text-rose-400">
+                    {homeMatchedHospital.phone}
+                  </span>
+                </div>
+                <p className="text-[11px] text-slate-500 leading-tight">
+                  {language === 'bn' ? homeMatchedHospital.typeBn : homeMatchedHospital.typeEn}
+                </p>
+                <p className="text-[10px] text-slate-400 truncate">
+                  📍 {language === 'bn' ? homeMatchedHospital.locationBn : homeMatchedHospital.locationEn}
+                </p>
+              </div>
+            </div>
+
+            <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center gap-2">
+              <a
+                href={`tel:${homeMatchedHospital.phone}`}
+                className="flex-1 py-2 px-3 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm transition active:scale-95"
+              >
+                <PhoneCall className="w-3.5 h-3.5" />
+                <span>{language === 'bn' ? 'হাসপাতালে কল' : 'Call Hospital'}</span>
+              </a>
+
+              <button
+                onClick={() => onTabChange('bazar-utility')}
+                className="py-2 px-3 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 text-slate-700 dark:text-slate-300 rounded-xl text-xs font-bold flex items-center gap-1 transition"
+                title="Blood & ICU directory"
+              >
+                <Heart className="w-3.5 h-3.5 text-rose-500" />
+                <span>{language === 'bn' ? 'রক্ত ও আইসিইউ' : 'Blood & ICU'}</span>
+              </button>
+            </div>
+          </div>
+
+          {/* 3. Nearest Fire & Rescue Service Shortcut */}
+          <div className="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-amber-200/80 dark:border-amber-900/40 shadow-sm hover:shadow-md transition flex flex-col justify-between space-y-3">
+            <div className="space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <div className="w-8 h-8 rounded-xl bg-amber-100 dark:bg-amber-950 text-amber-700 dark:text-amber-300 flex items-center justify-center font-black">
+                    <Flame className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <span className="text-[10px] font-bold text-amber-600 dark:text-amber-400 uppercase tracking-wide block">
+                      {language === 'bn' ? 'ফায়ার সার্ভিস ও সিভিল ডিফেন্স' : 'Fire Service & Rescue'}
+                    </span>
+                    <h3 className="font-extrabold text-slate-900 dark:text-white text-sm sm:text-base truncate max-w-[200px]">
+                      {language === 'bn' ? homeMatchedFire.nameBn : homeMatchedFire.nameEn}
+                    </h3>
+                  </div>
+                </div>
+                <span className="px-2 py-0.5 rounded-full bg-amber-50 dark:bg-amber-950 text-amber-700 dark:text-amber-300 text-[10px] font-bold shrink-0">
+                  ১০২ / ৯৯৯
+                </span>
+              </div>
+
+              <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800 text-xs space-y-1">
+                <div className="flex items-center justify-between">
+                  <span className="text-slate-500 font-medium">
+                    {language === 'bn' ? 'ডিউটি অফিসার নম্বর:' : 'Duty Officer Hotline:'}
+                  </span>
+                  <span className="font-mono font-bold text-amber-700 dark:text-amber-400">
+                    {homeMatchedFire.phone}
+                  </span>
+                </div>
+                <p className="text-[11px] text-slate-500 leading-tight">
+                  {language === 'bn'
+                    ? 'অগ্নিকাণ্ড, সড়ক দুর্ঘটনা, ভবন ধস ও জরুরি উদ্ধারকাজে তাৎক্ষণিক যোগাযোগ করুন।'
+                    : 'Fire emergency, road rescue, storm damage and life saving deployment.'}
+                </p>
+                <p className="text-[10px] text-slate-400 truncate">
+                  📍 {language === 'bn' ? homeMatchedFire.locationBn : homeMatchedFire.locationEn}
+                </p>
+              </div>
+            </div>
+
+            <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center gap-2">
+              <a
+                href={`tel:${homeMatchedFire.phone}`}
+                className="flex-1 py-2 px-3 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm transition active:scale-95"
+              >
+                <PhoneCall className="w-3.5 h-3.5" />
+                <span>{language === 'bn' ? 'ফায়ার সার্ভিসে কল' : 'Call Fire Station'}</span>
+              </a>
+
+              <button
+                onClick={() => onTabChange('emergency')}
+                className="py-2 px-3 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 text-slate-700 dark:text-slate-300 rounded-xl text-xs font-bold flex items-center gap-1 transition"
+              >
+                <ShieldAlert className="w-3.5 h-3.5 text-amber-600" />
+                <span>{language === 'bn' ? 'এসওএস' : 'SOS'}</span>
+              </button>
+            </div>
+          </div>
+
+          {/* 4. Nearest Railway Station & Transit Shortcut */}
+          <div className="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-emerald-200/80 dark:border-emerald-900/40 shadow-sm hover:shadow-md transition flex flex-col justify-between space-y-3">
+            <div className="space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <div className="w-8 h-8 rounded-xl bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 flex items-center justify-center font-black">
+                    <Train className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <span className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400 uppercase tracking-wide block">
+                      {language === 'bn' ? 'নিকটস্থ রেলওয়ে জংশন / স্টেশন' : 'Nearest Railway Junction'}
+                    </span>
+                    <h3 className="font-extrabold text-slate-900 dark:text-white text-sm sm:text-base truncate max-w-[200px]">
+                      {language === 'bn' ? homeMatchedRailway.nameBn : homeMatchedRailway.nameEn}
+                    </h3>
+                  </div>
+                </div>
+                <span className="px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 text-[10px] font-bold shrink-0">
+                  রেল সেবা
+                </span>
+              </div>
+
+              <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800 text-xs space-y-1">
+                <span className="text-emerald-700 dark:text-emerald-400 font-bold block">
+                  {language === 'bn' ? homeMatchedRailway.trainCountBn : homeMatchedRailway.trainCountEn}
+                </span>
+                <p className="text-[11px] text-slate-500 leading-tight">
+                  {language === 'bn' ? homeMatchedRailway.popularRoutesBn : homeMatchedRailway.popularRoutesEn}
+                </p>
+                <div className="text-[10px] text-slate-400 pt-0.5">
+                  SMS ট্র্যাকিং: <span className="font-mono font-bold text-slate-700 dark:text-slate-300">TR &lt;Train&gt; to 16318</span>
+                </div>
+              </div>
+            </div>
+
+            <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center gap-2">
+              <button
+                onClick={() => onTabChange('bd-railway')}
+                className="flex-1 py-2 px-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm transition active:scale-95"
+              >
+                <Train className="w-3.5 h-3.5" />
+                <span>{language === 'bn' ? 'বিডি ট্রেন ট্র্যাকার' : 'BD Train Tracker'}</span>
+              </button>
+
+              <button
+                onClick={() => onTabChange('tickets')}
+                className="py-2 px-3 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 text-slate-700 dark:text-slate-300 rounded-xl text-xs font-bold flex items-center gap-1 transition"
+              >
+                <Ticket className="w-3.5 h-3.5" />
+                <span>{language === 'bn' ? 'টিকিট' : 'Tickets'}</span>
+              </button>
+            </div>
+          </div>
+
+          {/* 5. Local AC Land / Mutation Office Shortcut */}
+          <div className="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-teal-200/80 dark:border-teal-900/40 shadow-sm hover:shadow-md transition flex flex-col justify-between space-y-3">
+            <div className="space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <div className="w-8 h-8 rounded-xl bg-teal-100 dark:bg-teal-950 text-teal-700 dark:text-teal-300 flex items-center justify-center font-black">
+                    <Building className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <span className="text-[10px] font-bold text-teal-600 dark:text-teal-400 uppercase tracking-wide block">
+                      {language === 'bn' ? 'উপজেলা ভূমি অফিস ও নামজারি' : 'Local AC Land Office'}
+                    </span>
+                    <h3 className="font-extrabold text-slate-900 dark:text-white text-sm sm:text-base truncate max-w-[200px]">
+                      {language === 'bn' ? homeMatchedACLand.nameBn : homeMatchedACLand.nameEn}
+                    </h3>
+                  </div>
+                </div>
+                <span className="px-2 py-0.5 rounded-full bg-teal-50 dark:bg-teal-950 text-teal-700 dark:text-teal-300 text-[10px] font-bold shrink-0">
+                  ১,১৭০ ৳
+                </span>
+              </div>
+
+              <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800 text-xs space-y-1">
+                <span className="text-teal-700 dark:text-teal-400 font-bold block">
+                  {language === 'bn' ? homeMatchedACLand.officialFeeBn : homeMatchedACLand.officialFeeEn}
+                </span>
+                <p className="text-[11px] text-slate-500 leading-tight">
+                  {language === 'bn'
+                    ? 'কোর্ট ফি ২০৳ + নোটিশ ৫০৳ + ডিসিআর ১,০০০৳ + খতিয়ান ১০০৳। দালাল প্রতিরোধে অনলাইন চালানে ফি দিন।'
+                    : 'Pay officially via e-Challan at mutation.land.gov.bd.'}
+                </p>
+                <div className="text-[10px] text-slate-400">
+                  পোর্টাল: <span className="font-bold text-slate-700 dark:text-slate-300">mutation.land.gov.bd</span>
+                </div>
+              </div>
+            </div>
+
+            <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center gap-2">
+              <button
+                onClick={() => onTabChange('bazar-utility')}
+                className="flex-1 py-2 px-3 bg-teal-600 hover:bg-teal-700 text-white rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm transition active:scale-95"
+              >
+                <FileCheck2 className="w-3.5 h-3.5" />
+                <span>{language === 'bn' ? 'নামজারি ফি ক্যালকুলেটর' : 'Mutation Calculator'}</span>
+              </button>
+
+              <button
+                onClick={() => onTabChange('services')}
+                className="py-2 px-3 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 text-slate-700 dark:text-slate-300 rounded-xl text-xs font-bold flex items-center gap-1 transition"
+              >
+                <Search className="w-3.5 h-3.5" />
+                <span>{language === 'bn' ? 'খতিয়ান' : 'Khatian'}</span>
+              </button>
+            </div>
+          </div>
+
+          {/* 6. Local Electricity Office & Outage Desk */}
+          <div className="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-amber-200/80 dark:border-amber-900/40 shadow-sm hover:shadow-md transition flex flex-col justify-between space-y-3">
+            <div className="space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <div className="w-8 h-8 rounded-xl bg-amber-100 dark:bg-amber-950 text-amber-700 dark:text-amber-300 flex items-center justify-center font-black">
+                    <Zap className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <span className="text-[10px] font-bold text-amber-600 dark:text-amber-400 uppercase tracking-wide block">
+                      {language === 'bn' ? 'বিদ্যুৎ সেবা ও বিলিং ডেস্ক' : 'Electricity & Tariff Desk'}
+                    </span>
+                    <h3 className="font-extrabold text-slate-900 dark:text-white text-sm sm:text-base">
+                      {language === 'bn'
+                        ? (homeDistId === 'dist-3033' ? 'ডেসকো / পল্লী বিদ্যুৎ সমিতি-১ (গাজীপুর)' : 'স্থানীয় বিদ্যুৎ বিতরণ অফিস')
+                        : 'Local Electricity Supply'}
+                    </h3>
+                  </div>
+                </div>
+                <span className="px-2 py-0.5 rounded-full bg-amber-50 dark:bg-amber-950 text-amber-700 dark:text-amber-300 text-[10px] font-bold shrink-0">
+                  BERC
+                </span>
+              </div>
+
+              <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800 text-xs space-y-1">
+                <span className="text-amber-700 dark:text-amber-400 font-bold block">
+                  {language === 'bn' ? 'আবাসিক লাইফলাইন ও স্ল্যাব ট্যারিফ' : 'Residential Slab Tariffs'}
+                </span>
+                <p className="text-[11px] text-slate-500 leading-tight">
+                  {language === 'bn'
+                    ? 'আপনার ইউনিটের সঠিক ধাপ ও ডিমান্ড চার্জসহ প্রকৃত বিল নিজে যাচাই করুন।'
+                    : 'Calculate exact stepped electricity charges with Demand & VAT.'}
+                </p>
+                <div className="text-[10px] text-slate-400">
+                  হটলাইন: <span className="font-bold text-slate-700 dark:text-slate-300">১৬৯৯৯ (বিদ্যুৎ সেবা)</span>
+                </div>
+              </div>
+            </div>
+
+            <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center gap-2">
+              <button
+                onClick={() => onTabChange('bazar-utility')}
+                className="flex-1 py-2 px-3 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm transition active:scale-95"
+              >
+                <Zap className="w-3.5 h-3.5" />
+                <span>{language === 'bn' ? 'বিদ্যুৎ বিল হিসাবক' : 'Tariff Calculator'}</span>
+              </button>
+
+              <button
+                onClick={() => onTabChange('dailyhub')}
+                className="py-2 px-3 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 text-slate-700 dark:text-slate-300 rounded-xl text-xs font-bold flex items-center gap-1 transition"
+              >
+                <ShieldAlert className="w-3.5 h-3.5 text-amber-600" />
+                <span>{language === 'bn' ? 'বিভ্রাট ম্যাপ' : 'Outages'}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Dynamic Citizen Support Widget for Local Government Offices based on Selected District */}
+      <DistrictCitizenSupportWidget
+        language={language}
+        districtId={homeDistId}
+        districtNameBn={locationService.getById(homeDistId)?.nameBn}
+        districtNameEn={locationService.getById(homeDistId)?.nameEn}
+        onNavigateToTab={onTabChange}
+      />
 
       {/* Top Citizen Services Section */}
       <div className="space-y-4">

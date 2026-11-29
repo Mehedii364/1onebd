@@ -1461,8 +1461,8 @@ export const AdministrativeLocationDatabase: React.FC<AdministrativeLocationData
                 </h3>
                 <p className="text-xs text-slate-500 mt-0.5">
                   {language === 'bn'
-                    ? 'InfinityFree ও cPanel পিএইচপি হোস্টিংয়ের জন্য প্রস্তুত নরমালাইজড টেবিল, ইনডেক্স ও কনস্ট্রেইন্ট।'
-                    : 'Normalized database structure for cPanel and InfinityFree PHP 8.x + MariaDB.'}
+                    ? 'প্রশাসনিক উপাত্তের জন্য প্রস্তুত নরমালাইজড রিলেশনাল টেবিল, ইনডেক্স ও কনস্ট্রেইন্ট।'
+                    : 'Production-grade normalized relational schema with indexes and constraints.'}
                 </p>
               </div>
 
@@ -2042,8 +2042,8 @@ CREATE TABLE IF NOT EXISTS location_audit_logs (
 
             <p className="text-xs text-slate-500">
               {language === 'bn'
-                ? 'অননুমোদিত পরিবর্তন রোধে পিন যাচাই প্রয়োজন। ডেমো পিন: এডমিন: 9999, এডিটর: 1234'
-                : 'Enter your authorization security PIN. Demo PIN: Admin: 9999, Editor: 1234.'}
+                ? 'অননুমোদিত পরিবর্তন রোধে সিকিউরিটি ক্রেডেনশিয়াল যাচাই প্রয়োজন।'
+                : 'Security credentials verification required to access administrative actions.'}
             </p>
 
             {authError && <div className="p-2 bg-red-50 text-red-700 rounded-lg text-xs font-semibold">{authError}</div>}

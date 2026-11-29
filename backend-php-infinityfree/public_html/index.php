@@ -127,6 +127,34 @@ if (str_starts_with($route, '/api/v1')) {
             require_once __DIR__ . '/../api/platform_extended.php';
             exit;
 
+        case 'gov-election':
+            require_once __DIR__ . '/../api/gov_election_intelligence.php';
+            exit;
+
+        case 'railway/trains':
+            require_once __DIR__ . '/../../modules/railway/api/trains.php';
+            exit;
+
+        case 'railway/stations':
+            require_once __DIR__ . '/../../modules/railway/api/stations.php';
+            exit;
+
+        case 'railway/routes':
+            require_once __DIR__ . '/../../modules/railway/api/routes.php';
+            exit;
+
+        case 'railway/schedules':
+            require_once __DIR__ . '/../../modules/railway/api/schedules.php';
+            exit;
+
+        case 'railway/tracking':
+            require_once __DIR__ . '/../../modules/railway/api/tracking.php';
+            exit;
+
+        case 'railway/delays':
+            require_once __DIR__ . '/../../modules/railway/api/delays.php';
+            exit;
+
         default:
             http_response_code(404);
             echo json_encode([

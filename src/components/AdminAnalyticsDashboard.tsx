@@ -33,7 +33,7 @@ import {
 
 interface AdminAnalyticsDashboardProps {
   language: Language;
-  userRole: 'admin' | 'editor';
+  userRole: 'admin' | 'editor' | 'moderator' | 'user';
 }
 
 export const AdminAnalyticsDashboard: React.FC<AdminAnalyticsDashboardProps> = ({

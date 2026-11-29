@@ -1,8 +1,8 @@
 import fs from 'fs';
 import path from 'path';
 import crypto from 'crypto';
-import { readJsonFile, writeJsonFile } from './db.js';
-import { recordAuditLog, recordSecurityEvent } from './security.js';
+import { readJsonFile, writeJsonFile } from './db.ts';
+import { recordAuditLog, recordSecurityEvent } from './security.ts';
 
 const DATA_DIR = path.resolve(process.cwd(), 'data');
 const BACKUPS_DIR = path.resolve(DATA_DIR, 'backups');

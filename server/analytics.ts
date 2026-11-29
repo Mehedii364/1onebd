@@ -1,5 +1,5 @@
 import crypto from 'crypto';
-import { readJsonFile, writeJsonFile } from './db.js';
+import { readJsonFile, writeJsonFile } from './db.ts';
 
 export interface ClickEvent {
   id: string;

@@ -1,0 +1,64 @@
+# ----------------------------------------------------------------------
+# ONEBD: ProFreeHost, InfinityFree & cPanel Apache Configuration
+# Product: ONEBD (One Bangladesh. One Place.)
+# Developer: Mehedi364 (Md. Mehedi Hasan)
+# ----------------------------------------------------------------------
+
+# 1. Enable Rewrite Engine for Single Page Application (SPA) Routing
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteBase /
+
+  # Allow direct access to API PHP endpoints
+  RewriteCond %{REQUEST_URI} ^/api/ [NC]
+  RewriteCond %{REQUEST_FILENAME} -f
+  RewriteRule ^ - [L]
+
+  # Route /api/locations requests to PHP script if present
+  RewriteRule ^api/locations$ api/locations.php [L,QSA]
+  RewriteRule ^api/locations/(.*)$ api/locations.php?$1 [L,QSA]
+
+  # If requested resource is a real file, folder or symlink, serve it directly
+  RewriteCond %{REQUEST_FILENAME} -f [OR]
+  RewriteCond %{REQUEST_FILENAME} -d
+  RewriteRule ^ - [L]
+
+  # Otherwise redirect all requests to index.html (SPA Fallback)
+  RewriteRule ^ index.html [L]
+</IfModule>
+
+# 2. Correct MIME Types for Modern Web Standards & PWA
+<IfModule mod_mime.c>
+  AddType application/javascript js mjs
+  AddType text/css css
+  AddType image/svg+xml svg svgz
+  AddType application/json json
+  AddType image/webp webp
+  AddType application/manifest+json webmanifest
+  AddType font/woff2 woff2
+</IfModule>
+
+# 3. Gzip Compression for Fast Loading on Shared Hosting
+<IfModule mod_deflate.c>
+  AddOutputFilterByType DEFLATE text/html text/plain text/xml text/css
+  AddOutputFilterByType DEFLATE application/javascript application/json application/xml image/svg+xml
+</IfModule>
+
+# 4. Security & Privacy Headers
+<IfModule mod_headers.c>
+  Header set X-Content-Type-Options "nosniff"
+  Header set X-Frame-Options "SAMEORIGIN"
+  Header set X-XSS-Protection "1; mode=block"
+  Header set Referrer-Policy "strict-origin-when-cross-origin"
+  # Cache static assets for 7 days
+  <FilesMatch "\.(css|js|svg|png|jpg|jpeg|webp|woff2)$">
+    Header set Cache-Control "max-age=604800, public"
+  </FilesMatch>
+  # HTML must not be cached aggressively to ensure instant updates
+  <FilesMatch "\.(html|htm)$">
+    Header set Cache-Control "no-cache, no-store, must-revalidate"
+  </FilesMatch>
+</IfModule>
+
+# 5. Disable Directory Browsing
+Options -Indexes

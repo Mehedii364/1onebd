@@ -17,17 +17,23 @@ import {
   Globe,
   Layers,
   Database,
+  ChevronRight,
 } from 'lucide-react';
 import { GaibandhaCensusHub } from './GaibandhaCensusHub';
+import { UnionPopulationDensityChart } from './UnionPopulationDensityChart';
+import { CitizenFeedbackTrendsVisualizer } from './CitizenFeedbackTrendsVisualizer';
 import { BBS_STATISTICS, DIVISIONS } from '../data/bangladeshData';
 import { Language, StatisticMetric } from '../types';
 
 interface PublicDataModuleProps {
   language: Language;
+  onNavigateToTab?: (tab: string) => void;
 }
 
-export const PublicDataModule: React.FC<PublicDataModuleProps> = ({ language }) => {
-  const [activeTab, setActiveTab] = useState<'indicators' | 'publications' | 'divisions' | 'gaibandha'>('indicators');
+export const PublicDataModule: React.FC<PublicDataModuleProps> = ({ language, onNavigateToTab }) => {
+  const [activeTab, setActiveTab] = useState<
+    'indicators' | 'publications' | 'divisions' | 'density' | 'gaibandha' | 'feedback-trends'
+  >('indicators');
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
 
   const categories = [
@@ -252,6 +258,21 @@ export const PublicDataModule: React.FC<PublicDataModuleProps> = ({ language }) 
           </button>
 
           <button
+            onClick={() => setActiveTab('density')}
+            className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition whitespace-nowrap ${
+              activeTab === 'density'
+                ? 'bg-[#006A4E] text-white shadow-sm ring-2 ring-emerald-400'
+                : 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-900 dark:text-emerald-200 border border-emerald-300 dark:border-emerald-800 hover:bg-emerald-100'
+            }`}
+          >
+            <TrendingUp className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+            <span>{language === 'bn' ? '📊 ইউনিয়ন ঘনত্ব বিশ্লেষণ (D3 Chart)' : '📊 Union Density (D3 Chart)'}</span>
+            <span className="px-1.5 py-0.2 rounded-full text-[10px] bg-emerald-600 text-white font-extrabold">
+              D3.js
+            </span>
+          </button>
+
+          <button
             onClick={() => setActiveTab('gaibandha')}
             className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition whitespace-nowrap ${
               activeTab === 'gaibandha'
@@ -263,6 +284,21 @@ export const PublicDataModule: React.FC<PublicDataModuleProps> = ({ language }) 
             <span>{language === 'bn' ? 'গাইবান্ধা জেলা ডেটাহাব (BBS PDF)' : 'Gaibandha Census Hub (PDF)'}</span>
             <span className="px-1.5 py-0.2 rounded-full text-[10px] bg-emerald-200 text-emerald-900 font-extrabold">
               83
+            </span>
+          </button>
+
+          <button
+            onClick={() => setActiveTab('feedback-trends')}
+            className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition whitespace-nowrap ${
+              activeTab === 'feedback-trends'
+                ? 'bg-[#006A4E] text-white shadow-sm ring-2 ring-emerald-400'
+                : 'bg-teal-50 dark:bg-teal-950/60 text-teal-900 dark:text-teal-200 border border-teal-300 dark:border-teal-800 hover:bg-teal-100'
+            }`}
+          >
+            <BarChart3 className="w-4 h-4 text-teal-600 dark:text-teal-400" />
+            <span>{language === 'bn' ? '📊 নাগরিক ফিডব্যাক ট্রেন্ডস (Recharts)' : '📊 Citizen Feedback Trends (Recharts)'}</span>
+            <span className="px-1.5 py-0.2 rounded-full text-[10px] bg-teal-600 text-white font-extrabold">
+              Recharts
             </span>
           </button>
         </div>
@@ -288,6 +324,64 @@ export const PublicDataModule: React.FC<PublicDataModuleProps> = ({ language }) 
                 {language === 'bn' ? cat.labelBn : cat.labelEn}
               </button>
             ))}
+          </div>
+
+          {/* D3 Union Population Density Callout */}
+          <div className="p-4 rounded-2xl bg-gradient-to-r from-emerald-900 to-teal-950 text-white border border-emerald-700/60 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[11px] font-bold mb-1 border border-emerald-400/30">
+                <TrendingUp className="w-3.5 h-3.5" />
+                <span>{language === 'bn' ? 'নতুন D3 ভিজ্যুয়ালাইজেশন' : 'New D3 Visualization'}</span>
+              </div>
+              <h3 className="font-extrabold text-sm sm:text-base text-white">
+                {language === 'bn'
+                  ? 'বাংলাদেশের ৪,৫৭১টি ইউনিয়নের জনসংখ্যার ঘনত্ব ও বিস্তৃতি চার্ট (D3.js)'
+                  : 'Union-Level Population Density & Distribution Curves across 64 Districts'}
+              </h3>
+              <p className="text-xs text-emerald-200/80 mt-0.5">
+                {language === 'bn'
+                  ? 'বিভাগ ও জেলাভিত্তিক ফিল্টারিং, কার্নেল ডেনসিটি কার্ভ এবং গড় জনসংখ্যা র‍্যাংকিং দেখুন।'
+                  : 'Filter by district, explore distribution histograms, and inspect grassroots demographics.'}
+              </p>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setActiveTab('density')}
+              className="px-4 py-2 rounded-xl bg-white text-emerald-950 font-bold text-xs hover:bg-emerald-50 transition shadow shrink-0 flex items-center gap-1.5"
+            >
+              <span>{language === 'bn' ? 'D3 চার্ট দেখুন' : 'Explore D3 Chart'}</span>
+              <ChevronRight className="w-4 h-4" />
+            </button>
+          </div>
+
+          {/* Recharts Citizen Feedback Trends Callout */}
+          <div className="p-4 rounded-2xl bg-gradient-to-r from-teal-950 via-slate-900 to-emerald-950 text-white border border-teal-700/50 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-teal-500/20 text-teal-300 text-[11px] font-bold mb-1 border border-teal-400/30">
+                <BarChart3 className="w-3.5 h-3.5" />
+                <span>{language === 'bn' ? 'নাগরিক সেবা ডেটা বিশ্লেষণ (Recharts)' : 'Citizen Feedback Analytics (Recharts)'}</span>
+              </div>
+              <h3 className="font-extrabold text-sm sm:text-base text-white">
+                {language === 'bn'
+                  ? '১১টি খাতের নাগরিক মতামত, প্রস্তাবনা ও চাহিদা বিশ্লেষণ চার্ট (Recharts)'
+                  : 'Anonymized Citizen Feedback Trends Across 11 Public Service Sectors'}
+              </h3>
+              <p className="text-xs text-teal-200/80 mt-0.5">
+                {language === 'bn'
+                  ? 'স্বাস্থ্য, ভূমি, পুলিশ ও কৃষিসহ বিভিন্ন খাতের লাইভ ডেটা, রেজোলিউশন রেট এবং রংপুর বিভাগের বিশেষ বিশ্লেষণ দেখুন।'
+                  : 'Stacked category distributions, monthly resolution velocity, and divisional citizen participation trends.'}
+              </p>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setActiveTab('feedback-trends')}
+              className="px-4 py-2 rounded-xl bg-teal-400 text-teal-950 font-bold text-xs hover:bg-teal-300 transition shadow shrink-0 flex items-center gap-1.5"
+            >
+              <span>{language === 'bn' ? 'Recharts চার্ট দেখুন' : 'View Recharts'}</span>
+              <ChevronRight className="w-4 h-4" />
+            </button>
           </div>
 
           {/* BBS Metrics Cards */}
@@ -489,10 +583,27 @@ export const PublicDataModule: React.FC<PublicDataModuleProps> = ({ language }) 
       )}
 
       {/* ========================================================================= */}
-      {/* TAB 4: GAIBANDHA DISTRICT CENSUS 2022 DATA HUB (PDF EXTRACTION) */}
+      {/* TAB 4: D3 UNION POPULATION DENSITY DISTRIBUTION CHART */}
+      {/* ========================================================================= */}
+      {activeTab === 'density' && (
+        <UnionPopulationDensityChart language={language} />
+      )}
+
+      {/* ========================================================================= */}
+      {/* TAB 5: GAIBANDHA DISTRICT CENSUS 2022 DATA HUB (PDF EXTRACTION) */}
       {/* ========================================================================= */}
       {activeTab === 'gaibandha' && (
         <GaibandhaCensusHub language={language} />
+      )}
+
+      {/* ========================================================================= */}
+      {/* TAB 6: CITIZEN FEEDBACK TRENDS VISUALIZATION (RECHARTS) */}
+      {/* ========================================================================= */}
+      {activeTab === 'feedback-trends' && (
+        <CitizenFeedbackTrendsVisualizer
+          language={language}
+          onNavigateToFeedback={() => onNavigateToTab?.('feedback')}
+        />
       )}
     </div>
   );

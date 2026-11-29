@@ -197,8 +197,11 @@ export const GlobalSearch: React.FC<GlobalSearchProps> = ({
           r.constituencyBn.toLowerCase().includes(q) ||
           r.phone.includes(q) ||
           r.districtBn.toLowerCase().includes(q) ||
-          r.designationBn.toLowerCase().includes(q)
-      ).slice(0, 4)
+          r.designationBn.toLowerCase().includes(q) ||
+          (r.ministryBn && r.ministryBn.toLowerCase().includes(q)) ||
+          (r.portfolioBn && r.portfolioBn.toLowerCase().includes(q)) ||
+          (r.constituencyNo !== undefined && r.constituencyNo.toString() === q)
+      ).slice(0, 5)
     : [];
 
   const isCivicQuery = q
@@ -239,11 +242,12 @@ export const GlobalSearch: React.FC<GlobalSearchProps> = ({
                 ? 'নাগরিক সেবা, মন্ত্রণালয়, জেলা, বা সার্কুলার অনুসন্ধান করুন...'
                 : 'Search citizen services, ministries, districts, or notices...'
             }
-            className="w-full bg-transparent text-sm sm:text-base text-slate-900 dark:text-white focus:outline-none"
+            className="w-full bg-transparent text-base text-slate-900 dark:text-white focus:outline-none"
           />
           <button
             onClick={onClose}
-            className="p-1 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white"
+            className="min-w-[38px] min-h-[38px] flex items-center justify-center p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+            aria-label={language === 'bn' ? 'বন্ধ করুন' : 'Close'}
           >
             <X className="w-4 h-4" />
           </button>
@@ -270,6 +274,7 @@ export const GlobalSearch: React.FC<GlobalSearchProps> = ({
           {/* Quick Hub Jump Shortcuts */}
           {q && onSelectTab && (
             <div className="flex flex-wrap gap-2 pb-2 border-b border-slate-100 dark:border-slate-800">
+
               {(q.includes('জরুরি') || q.includes('হটলাইন') || q.includes('এসওএস') || q.includes('রক্ত') || q.includes('emergency') || q.includes('sos') || q.includes('blood') || q.includes('999')) && (
                 <button
                   onClick={() => {
@@ -280,6 +285,44 @@ export const GlobalSearch: React.FC<GlobalSearchProps> = ({
                 >
                   <span>🚨</span>
                   <span>{language === 'bn' ? 'জরুরি সেবা ও এসওএস উইং খুলুন' : 'Open Emergency & SOS'}</span>
+                </button>
+              )}
+
+              {(q.includes('নির্বাচন') || q.includes('ভোট') || q.includes('উপনির্বাচন') || q.includes('ঠাকুরগাঁও') || q.includes('হলফনামা') || q.includes('গণভোট') || q.includes('পোস্টাল') || q.includes('উপদেষ্টা') || q.includes('ইউনূস') || q.includes('মন্ত্রী') || q.includes('আসন') || q.includes('সংসদ') || q.includes('গেজেট') || q.includes('কমিশন') || q.includes('election') || q.includes('by-election') || q.includes('affidavit') || q.includes('referendum') || q.includes('postal') || q.includes('vote') || q.includes('cabinet') || q.includes('minister') || q.includes('parliament')) && (
+                <>
+                  <button
+                    onClick={() => {
+                      onSelectTab('elections');
+                      onClose();
+                    }}
+                    className="px-3 py-1.5 rounded-xl bg-[#006A4E] hover:bg-[#00543E] text-white font-bold text-xs flex items-center gap-1.5 shadow-sm transition"
+                  >
+                    <span>🗳️</span>
+                    <span>{language === 'bn' ? 'নির্বাচন ইকোসিস্টেম (১৯৭৩–২০২৬)' : 'Election Ecosystem (1973–2026)'}</span>
+                  </button>
+                  <button
+                    onClick={() => {
+                      onSelectTab('gov-election');
+                      onClose();
+                    }}
+                    className="px-3 py-1.5 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white font-bold text-xs flex items-center gap-1.5 shadow-sm transition"
+                  >
+                    <span>🏛️</span>
+                    <span>{language === 'bn' ? 'সরকার ও নির্বাচন ইন্টেলিজেন্স (৩০০ আসন)' : 'Gov & Election Intelligence'}</span>
+                  </button>
+                </>
+              )}
+
+              {(q.includes('পত্রিকা') || q.includes('ই-পেপার') || q.includes('সংবাদপত্র') || q.includes('সমকাল') || q.includes('যুগান্তর') || q.includes('ইত্তেফাক') || q.includes('newspaper') || q.includes('epaper') || q.includes('news')) && (
+                <button
+                  onClick={() => {
+                    onSelectTab('newspapers');
+                    onClose();
+                  }}
+                  className="px-3 py-1.5 rounded-xl bg-amber-700 hover:bg-amber-800 text-white font-bold text-xs flex items-center gap-1.5 shadow-sm transition"
+                >
+                  <span>🗞️</span>
+                  <span>{language === 'bn' ? 'ফ্রি ই-পেপার ও সংবাদপত্র (২১+ পত্রিকা)' : 'Free e-Papers & Newspapers'}</span>
                 </button>
               )}
 
@@ -612,9 +655,23 @@ export const GlobalSearch: React.FC<GlobalSearchProps> = ({
           {/* Ticket Booking Providers */}
           {matchingTickets.length > 0 && (
             <div>
-              <span className="text-[10px] font-bold uppercase tracking-wider text-teal-700 dark:text-teal-400 block mb-1">
-                {language === 'bn' ? 'ভ্রমণ ও টিকিট বুকিং' : 'Travel & Tickets'}
-              </span>
+              <div className="flex items-center justify-between mb-1">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-teal-700 dark:text-teal-400">
+                  {language === 'bn' ? 'ভ্রমণ ও টিকিট বুকিং' : 'Travel & Tickets'}
+                </span>
+                {onSelectTab && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onSelectTab('bd-railway');
+                      onClose();
+                    }}
+                    className="text-[11px] font-bold text-[#006A4E] dark:text-emerald-400 hover:underline cursor-pointer"
+                  >
+                    {language === 'bn' ? 'বিডি ট্রেন ট্র্যাকার দেখুন →' : 'Open BD Train Tracker →'}
+                  </button>
+                )}
+              </div>
               <div className="space-y-1">
                 {matchingTickets.map((t) => (
                   <a

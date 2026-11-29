@@ -14,8 +14,10 @@ import {
   Calendar,
   AlertCircle,
   FileCheck2,
+  FileDown,
 } from 'lucide-react';
 import { Language } from '../types';
+import { generateOfficialApplicationPdf } from '../utils/applicationPdfGenerator';
 
 interface OfficialApplicationDraftsProps {
   language: Language;
@@ -76,6 +78,8 @@ export const OfficialApplicationDrafts: React.FC<OfficialApplicationDraftsProps>
   const [landAreaAmount, setLandAreaAmount] = useState('০৫ (পাঁচ) শতাংশ');
 
   const [copied, setCopied] = useState(false);
+  const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
+  const [pdfNotice, setPdfNotice] = useState<string | null>(null);
 
   // Generate Draft Text
   const compiledDraft = useMemo(() => {
@@ -290,6 +294,35 @@ ${heirList}
     link.download = `Application_Draft_${activeCategory}_${Date.now()}.txt`;
     link.click();
     URL.revokeObjectURL(url);
+  };
+
+  const handleDownloadPdf = async () => {
+    if (isGeneratingPdf) return;
+    setIsGeneratingPdf(true);
+    setPdfNotice(null);
+    try {
+      const filename = await generateOfficialApplicationPdf({
+        draftText: compiledDraft,
+        category: activeCategory,
+        applicantName,
+        districtName,
+        language,
+      });
+      setPdfNotice(
+        language === 'bn'
+          ? `অফিশিয়াল PDF ডাউনলোড হয়েছে: ${filename}`
+          : `Official PDF downloaded: ${filename}`
+      );
+      setTimeout(() => setPdfNotice(null), 5000);
+    } catch (err) {
+      setPdfNotice(
+        language === 'bn'
+          ? 'PDF তৈরি করতে সমস্যা হয়েছে। অনুগ্রহ করে প্রিন্ট অপশন ব্যবহার করুন।'
+          : 'Could not generate PDF. Please use the Print button as fallback.'
+      );
+    } finally {
+      setIsGeneratingPdf(false);
+    }
   };
 
   const handlePrint = () => {
@@ -689,10 +722,10 @@ ${heirList}
                   </span>
                 </div>
 
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <button
                     onClick={handleCopyDraft}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 font-bold text-xs transition"
+                    className="inline-flex items-center gap-1.5 min-h-[38px] px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 font-bold text-xs transition"
                   >
                     {copied ? (
                       <>
@@ -708,8 +741,25 @@ ${heirList}
                   </button>
 
                   <button
+                    onClick={handleDownloadPdf}
+                    disabled={isGeneratingPdf}
+                    className="inline-flex items-center gap-1.5 min-h-[38px] px-3 py-1.5 rounded-xl bg-[#006A4E] hover:bg-[#00523C] text-white font-bold text-xs shadow transition disabled:opacity-60"
+                  >
+                    <FileDown className="w-3.5 h-3.5" />
+                    <span>
+                      {isGeneratingPdf
+                        ? language === 'bn'
+                          ? 'PDF তৈরি হচ্ছে...'
+                          : 'Generating PDF...'
+                        : language === 'bn'
+                        ? 'অফিশিয়াল PDF'
+                        : 'Download PDF'}
+                    </span>
+                  </button>
+
+                  <button
                     onClick={handlePrint}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow transition"
+                    className="inline-flex items-center gap-1.5 min-h-[38px] px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow transition"
                   >
                     <Printer className="w-3.5 h-3.5" />
                     <span>{language === 'bn' ? 'প্রিন্ট' : 'Print'}</span>
@@ -717,27 +767,45 @@ ${heirList}
                 </div>
               </div>
 
+              {pdfNotice && (
+                <div className="mb-3 px-3 py-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300 text-xs font-medium flex items-center gap-2">
+                  <FileCheck2 className="w-4 h-4 shrink-0" />
+                  <span className="truncate">{pdfNotice}</span>
+                </div>
+              )}
+
               {/* Document Paper Container */}
               <div className="p-5 sm:p-6 rounded-2xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs sm:text-sm text-slate-800 dark:text-slate-200 leading-relaxed font-sans whitespace-pre-wrap shadow-inner select-all max-h-[520px] overflow-y-auto">
                 {compiledDraft}
               </div>
             </div>
 
-            {/* Bottom Actions & Download Button */}
-            <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between">
+            {/* Bottom Actions & Download Buttons */}
+            <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
               <span className="text-[11px] text-slate-500">
                 {language === 'bn'
-                  ? 'A4 সাইজে স্ট্যান্ডার্ড মার্জিনসহ সরাসরি প্রিন্টযোগ্য'
-                  : 'Standard A4 compliant layout ready for print'}
+                  ? 'A4 সাইজে অফিশিয়াল মার্জিন ও রেফারেন্স নংসহ PDF ও প্রিন্টযোগ্য'
+                  : 'Standard A4 layout with official margins and reference code'}
               </span>
 
-              <button
-                onClick={handleDownloadTxt}
-                className="inline-flex items-center gap-1.5 text-xs text-blue-600 hover:text-blue-700 font-semibold"
-              >
-                <Download className="w-3.5 h-3.5" />
-                <span>{language === 'bn' ? '.txt ফাইল ডাউনলোড' : 'Download .txt'}</span>
-              </button>
+              <div className="flex items-center gap-3">
+                <button
+                  onClick={handleDownloadPdf}
+                  disabled={isGeneratingPdf}
+                  className="inline-flex items-center gap-1.5 text-xs text-emerald-700 dark:text-emerald-400 hover:underline font-bold disabled:opacity-60"
+                >
+                  <FileDown className="w-3.5 h-3.5" />
+                  <span>{language === 'bn' ? 'PDF ডাউনলোড (.pdf)' : 'Official PDF (.pdf)'}</span>
+                </button>
+
+                <button
+                  onClick={handleDownloadTxt}
+                  className="inline-flex items-center gap-1.5 text-xs text-blue-600 hover:text-blue-700 font-semibold"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span>{language === 'bn' ? '.txt ফাইল ডাউনলোড' : 'Download .txt'}</span>
+                </button>
+              </div>
             </div>
           </div>
         </div>

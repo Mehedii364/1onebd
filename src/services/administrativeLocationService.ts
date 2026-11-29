@@ -548,7 +548,7 @@ class AdministrativeLocationService {
   private logAudit(log: Omit<LocationAuditLog, 'id' | 'timestamp'>) {
     const entry: LocationAuditLog = {
       ...log,
-      id: `audit-${Date.now().toString(36)}-${Math.random().toString(36).substring(2, 6)}`,
+      id: `audit-${(this.auditLogs.length + 1).toString().padStart(4, '0')}-${Date.now().toString(36)}`,
       timestamp: new Date().toISOString(),
     };
     this.auditLogs.unshift(entry);
